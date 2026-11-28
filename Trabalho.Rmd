@@ -1,0 +1,343 @@
+---
+title: '**Testes**'
+author: 
+- Modelagem do número de consultas médicas via MLGen para dados de contagem
+geometry: "left=3cm,right=3cm,top=1.1cm,bottom=1.1cm"
+output:
+  pdf_document:
+    df_print: kable
+    number_sections: true
+  html_document:
+    df_print: paged
+  word_document: default
+date: "Novembro de 2026"
+header-includes:
+  - \usepackage{xcolor}
+  - \usepackage{graphicx,wrapfig}
+  - \usepackage[shortlabels]{enumitem}
+  - \usepackage{relsize}
+  - \usepackage{cancel}
+  - \usepackage{nicefrac}
+  - \usepackage{multirow}
+  - \usepackage{float}
+  - \usepackage{array}
+  - \renewcommand{\arraystretch}{1.3}
+  - \usepackage{caption}
+  - \captionsetup[table]{position=top, skip=4pt}
+  - \usepackage{amsmath}
+  - \usepackage[brazil]{babel}
+  - \setcounter{secnumdepth}{4}
+  - \usepackage{titlesec}
+  - \titleformat{\section}{\normalfont\fontfamily{phv}\fontsize{12}{15}\selectfont\bfseries}{\thesection.}{1em}{}
+  - \titleformat{\subsection}{\normalfont\fontfamily{phv}\fontsize{12}{15}\selectfont\bfseries}{\thesubsection}{1em}{}
+  - \renewcommand{\thesubsubsection}{\Roman{subsubsection}.}
+  - \titleformat{\subsubsection}{\normalfont\fontfamily{phv}\fontsize{10}{15}\selectfont\bfseries}{\thesubsubsection}{1em}{}
+  - \renewcommand{\theparagraph}{\roman{paragraph}.}
+  - \titlespacing*{\paragraph}{0pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+---
+
+```{r setup, include=FALSE, warning = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,fig.align = "center", fig.pos = "H")
+options(knitr.table.format = "latex", knitr.table.vline = "")
+
+library(gtools)
+library(ggplot2)
+library(readr)
+library(dplyr)
+library(reshape2)
+library(gridExtra)
+library(nortest)
+library(AER)         
+library(car)    
+options(kableExtra.latex.load_packages = FALSE)  
+library(kableExtra)
+```
+
+\section{Leitura da base}
+
+```{r, warning=FALSE,  results='hide', echo=FALSE, fig.width=10, fig.height=4.5, out.width="100%"}
+data("DoctorVisits", package = "AER")
+docvis <- DoctorVisits
+
+dim(docvis)
+sum(is.na(docvis))
+str(docvis)    
+```
+A Tabela 1 apresenta as seis primeiras observações da base.
+
+```{r, echo = FALSE}
+knitr::kable(head(docvis), position = "H", align = "c", caption = "Primeiras seis observações da base DoctorVisits.") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
+Os dados vêm da *Australian Health Survey*, com 5190 observações e 12 variáveis (resposta + 11). A variável resposta é o número de consultas médicas nas duas semanas anteriores à entrevista.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{Dicionário das variáveis do conjunto \texttt{DoctorVisits}.}
+\begin{tabular}{l >{\raggedright\arraybackslash}p{9cm} l}
+\hline
+\textbf{Variável} & \textbf{Descrição} & \textbf{Tipo} \\ \hline
+\textcolor{red}{\texttt{visits} ($y$)} & \textcolor{red}{Número de consultas médicas nas últimas 2 semanas} & \textcolor{red}{Contagem} \\ \hline
+\texttt{gender}    & Sexo (\texttt{male}, \texttt{female}) & Fator \\ \hline
+\texttt{age}       & Idade em anos dividida por 100 & Numérica \\ \hline
+\texttt{income}    & Renda anual em dezenas de milhares de dólares australianos & Numérica \\ \hline
+\texttt{illness}   & Número de doenças nas últimas 2 semanas (0 a 5) & Contagem \\ \hline
+\texttt{reduced}   & Dias de atividade reduzida por doença ou lesão nas últimas 2 semanas (0 a 14) & Contagem \\ \hline
+\texttt{health}    & Escore do questionário geral de saúde de Goldberg (maior = pior saúde) & Escore \\ \hline
+\texttt{private}   & Possui seguro saúde privado & Fator \\ \hline
+\texttt{freepoor}  & Possui seguro público gratuito por baixa renda & Fator \\ \hline
+\texttt{freerepat} & Possui seguro público gratuito por idade, deficiência ou veterano & Fator \\ \hline
+\texttt{nchronic}  & Possui condição crônica que não limita a atividade & Fator \\ \hline
+\texttt{lchronic}  & Possui condição crônica que limita a atividade & Fator \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Descritiva da variável resposta}
+
+\subsection{Distribuição de frequências}
+
+```{r, warning=FALSE, echo=FALSE}
+frequencia <- table(docvis$visits)        
+percentual <- 100 * prop.table(frequencia)
+
+tabela_freq <- data.frame(
+  consultas = names(frequencia),
+  frequencia = as.numeric(frequencia),
+  percentual = round(as.numeric(percentual), 2)
+)
+
+knitr::kable(tabela_freq, position = "H", align = "c", col.names = c("Consultas", "Frequência", "Percentual (%)"),
+             caption = "Distribuição do número de consultas médicas.") |>
+  row_spec(0, bold = TRUE)
+```
+
+\subsection{Medidas-resumo}
+
+```{r, warning=FALSE, echo=FALSE}
+media <- mean(docvis$visits)
+variancia <- var(docvis$visits)
+razao <- variancia / media
+prop_zeros <- mean(docvis$visits == 0)
+quantis <- quantile(docvis$visits, c(0.25, 0.50, 0.75, 0.90, 0.95, 0.99))
+
+# medidas
+nomes <- c("Média", "Variância", "Var./Média", "Prop. zeros",
+           "Mín.", "Q1", "Mediana", "Q3", "P90", "P95", "P99", "Máx.")
+valores <- as.character(c(round(c(media, variancia, razao, prop_zeros), 3), min(docvis$visits), quantis, max(docvis$visits)))
+
+# deixando horizontal a tabela
+tabela_resumo <- data.frame("Valor", matrix(valores, nrow = 1))
+
+knitr::kable(tabela_resumo, position = "H", align = c("l", rep("c", 12)), col.names = c("Medida", nomes), 
+             caption = "Medidas-resumo do número de consultas.") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
+\subsection{Gráfico de barras}
+
+```{r, echo = FALSE, fig.cap = "Distribuição do número de consultas médicas.", fig.width = 6, fig.height = 4}
+barplot(frequencia, xlab = "Número de consultas", ylab = "Frequência", col = "gray80")
+```
+
+\subsection{Comparação com uma Poisson de mesma média}
+
+```{r, warning=FALSE, echo=FALSE}
+n <- nrow(docvis)
+lambda <- mean(docvis$visits)
+esperado_poisson <- n * dpois(0:9, lambda)   # n vezes P(Y = k), para k = 0, ..., 9
+
+tabela_poisson <- data.frame(consultas = 0:9, observado = as.numeric(frequencia), esperado = round(esperado_poisson, 1)
+)
+knitr::kable(tabela_poisson, position = "H", align = "c", col.names = c("Consultas", "Observado", "Esperado (Poisson)"),
+             caption = "Frequências observadas e esperadas por uma Poisson com a mesma média.") |>
+  row_spec(0, bold = TRUE)
+```
+
+A distribuição do número de consultas é concentrada em zero, com 79,8% dos indivíduos não indo ao médico nas duas semanas anteriores à entrevista, de forma que e os quartis de 25%, 50% e 75% são todos iguais a \textbf{zero}. A cauda, porém, é longa, chegando a 9 consultas 
+
+A variância amostral (0,637) é 2,11 vezes a média (0,302), traznedo um primeiro indício de \textbf{sobredispersão}. Se comparassemos com uma Poisson de mesma média , os dados têm mais zeros (4141 contra 3838 esperados), menos uns (782 contra 1158) e uma cauda mais pesada.
+
+Aqui estamos supondo que todos os indivíduos têm a mesma média. Se a média varia de pessoa para pessoa, conforme a idade, o estado de saúde e o seguro, a mistura de Poissons com médias diferentes produz mais zeros e uma cauda mais longa que uma Poisson única (tem isso no livro do Gilberto)
+
+\section{Resposta x Covariáveis}
+
+\subsection{Estrutura das covariáveis qualitativas}
+
+```{r, echo = FALSE}
+# validando se existe uma galera com dois seguros e duas doenças
+sobreposicoes <- c(
+  sum(docvis$private == "yes" & docvis$freepoor == "yes"),
+  sum(docvis$private == "yes" & docvis$freerepat == "yes"),
+  sum(docvis$freepoor == "yes" & docvis$freerepat == "yes"),
+  sum(docvis$nchronic == "yes" & docvis$lchronic == "yes")
+)
+
+# pessoas por cat.
+n_seguro <- c(
+  sum(docvis$private == "no" & docvis$freepoor == "no" & docvis$freerepat == "no"),
+  sum(docvis$private == "yes"),
+  sum(docvis$freepoor == "yes"),
+  sum(docvis$freerepat == "yes")
+)
+n_cronica <- c(
+  sum(docvis$nchronic == "no" & docvis$lchronic == "no"),
+  sum(docvis$nchronic == "yes"),
+  sum(docvis$lchronic == "yes")
+)
+
+tabela_categorias <- data.frame(
+  grupo = c("Seguro", "", "", "", "Condição crônica", "", ""),
+  categoria = c("Nenhum seguro adicional", "Privado (private)", "Gratuito por baixa renda (freepoor)", 
+                "Gratuito por idade ou deficiência (freerepat)", "Nenhuma", "Não limitante (nchronic)", "Limitante (lchronic)"),
+              n = c(n_seguro, n_cronica))
+
+tabela_categorias$percentual <- round(100 * tabela_categorias$n / nrow(docvis), 1)
+
+knitr::kable(tabela_categorias, position = "H", align = c("l", "l", "c", "c"), col.names = c("Grupo", "Categoria", "n", "Percentual (%)"),
+             caption = "Categorias de seguro e de condição crônica.") |>
+  row_spec(0, bold = TRUE)
+```
+
+O número de pessoas com dois tipos de seguro ao mesmo tempo é 0. O mesmo vale para as condições crônicas, com 0 pessoas com os dois tipos.
+Assim, `private`, `freepoor` e `freerepat` equivalem a um único fator de quatro níveis, e `nchronic` e `lchronic` equivalem a um fator de três níveis.
+
+\subsection{Resposta segundo as covariáveis qualitativas}
+
+```{r, echo = FALSE}
+fatores <- c("gender", "private", "freepoor", "freerepat", "nchronic", "lchronic")
+
+tabela_fatores <- data.frame()
+for (v in fatores) {
+  for (nivel in levels(docvis[[v]])) {
+    y <- docvis$visits[docvis[[v]] == nivel]   # consultas das pessoas do nivel "x'
+    linha <- data.frame(variavel = v, nivel = nivel, n = length(y), media = round(mean(y), 3), variancia = round(var(y), 3), 
+                        razao = round(var(y) / mean(y), 2), zeros = round(100 * mean(y == 0), 1))
+    tabela_fatores <- rbind(tabela_fatores, linha)
+  }
+}
+
+knitr::kable(tabela_fatores, position = "H", align = c("l", "l", rep("c", 5)),
+             col.names = c("Variável", "Nível", "n", "Média", "Variância", "Var./Média", "Zeros (%)"),
+             caption = "Número de consultas segundo as covariáveis qualitativas.") |>
+  row_spec(0, bold = TRUE)
+```
+
+Mulheres, pessoas com seguro gratuito por idade ou deficiência (`freerepat`) e pessoas com condição crônica limitante (`lchronic`) têm média de consultas maior e menos zeros. O grupo com seguro gratuito por baixa renda (`freepoor`) tem média menor, mas é pequeno (222 pessoas). Em todos os grupos a variância é cerca de duas a três vezes a média, ou seja, a variabilidade além da Poisson não é explicada por nenhuma covariável isoladamente.
+
+\subsection{Resposta segundo as covariáveis quantitativas}
+
+```{r, echo = FALSE}
+freq_red <- table(docvis$reduced)
+media_red <- tapply(docvis$visits, docvis$reduced, mean)
+tabela_red <- data.frame(dias = names(freq_red), n = as.numeric(freq_red), media = round(as.numeric(media_red), 2))
+
+knitr::kable(tabela_red, position = "H", align = "c", col.names = c("Dias de atividade reduzida", "n", "Média de consultas"),
+             caption = "Média de consultas segundo os dias de atividade reduzida (reduced).") |> row_spec(0, bold = TRUE)
+```
+
+```{r, echo = FALSE}
+freq_ill <- table(docvis$illness)
+media_ill <- tapply(docvis$visits, docvis$illness, mean)
+tabela_ill <- data.frame(doencas = names(freq_ill), n = as.numeric(freq_ill), media = round(as.numeric(media_ill), 2))
+knitr::kable(tabela_ill, position = "H", align = "c", col.names = c("Número de doenças", "n", "Média de consultas"),
+             caption = "Média de consultas segundo o número de doenças (illness).") |> row_spec(0, bold = TRUE)
+```
+
+```{r, echo = FALSE, fig.cap = "Logaritmo da média de consultas segundo cada covariável quantitativa (apenas valores com pelo menos 10 observações).", fig.width = 7, fig.height = 4.5, fig.pos = "htbp"}
+par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+numericas <- c("illness", "reduced", "health", "age", "income")
+for (v in numericas) {
+  freq <- table(docvis[[v]])
+  medias <- tapply(docvis$visits, docvis[[v]], mean)
+  manter <- freq >= 10                       
+  valores <- as.numeric(names(freq))[manter]
+  plot(valores, log(medias[manter]), pch = 16, main = v, xlab = v, ylab = "log(média de consultas)")
+}
+par(mfrow = c(1, 1))
+```
+
+A média de consultas cresce com `reduced`, `illness`, `health` e `age` ediminui levemente com `income`. Em `reduced` e `illness` o crescimento não é linear na escala log, com a média subindo muito nos primeiros valores e depois estabilizando. A média de consultas vai de 0,18 (nenhum dia de atividade reduzida) para 1,09 (3 dias), mas é de apenas 1,55 com 14 dias. Em `illness`, o maior salto ocorre de 0 para 1 doença (de 0,08 para 0,30), e os aumentos seguintes são menores.
+
+Em um modelo com ligação log, uma covariável que entra de forma linear tem efeito multiplicativo constante, por unidade, o que não reproduz uma média que estabiliza.
+
+\subsection{Relação entre as covariáveis quantitativas}
+
+```{r, echo = FALSE}
+correlacoes <- round(cor(docvis[, c("age", "income", "illness", "reduced", "health")]), 3)
+knitr::kable(correlacoes, position = "H", align = "c",
+             caption = "Correlação de Pearson entre as covariáveis quantitativas.") |>
+  row_spec(0, bold = TRUE)
+```
+
+As correlações entre as covariáveis quantitativas são baixas a moderadas. Não há indício de multicolinearidade grave.
+
+\section{Modelo de Poisson}
+
+\subsection{Especificação do modelo}
+
+Como a resposta é uma contagem, o ponto de partida é um modelo de Poisson com ligação canônica. O modelo, com todas as covariáveis como efeitos principais, é
+
+$$
+\begin{aligned}
+\log\mu_i &= \beta_0 + \beta_1\,\texttt{female}_i + \beta_2\,\texttt{age}_i + \beta_3\,\texttt{income}_i + \beta_4\,\texttt{illness}_i
++ \beta_5\,\texttt{reduced}_i + \beta_6\,\texttt{health}_i + \beta_7\,\texttt{private}_i \\ &\quad + \beta_8\,\texttt{freepoor}_i+ \beta_9\,\texttt{freerepat}_i + \beta_{10}\,\texttt{nchronic}_i + \beta_{11}\,\texttt{lchronic}_i
+\end{aligned}
+$$
+
+\subsection{Ajuste}
+
+```{r}
+fit_pois <- glm(visits ~ gender + age + income + illness + reduced + health +
+                  private + freepoor + freerepat + nchronic + lchronic,
+                family = poisson(link = "log"), data = docvis)
+```
+
+O algoritmo convergiu em `r fit_pois$iter` iterações. A Tabela 11 apresenta as estimativas e a Tabela 12, as medidas de ajuste.
+
+```{r, echo = FALSE}
+coefs <- summary(fit_pois)$coefficients
+
+tabela_coef <- data.frame(
+  parametro = rownames(coefs),
+  estimativa = round(coefs[, 1], 4),
+  ep = round(coefs[, 2], 4),
+  z = round(coefs[, 3], 2),
+  p_valor = ifelse(coefs[, 4] < 0.0001, "< 0.0001", format(round(coefs[, 4], 4), nsmall = 4)),
+  exp_beta = round(exp(coefs[, 1]), 3)
+)
+
+knitr::kable(tabela_coef, position = "H", align = c("l", rep("c", 5)), row.names = FALSE,
+             col.names = c("Parâmetro", "Estimativa", "Erro-padrão", "z", "p-valor", "exp(Estimativa)"),
+             caption = "Estimativas do MLGen de Poisson com ligação log. Referências: homem, nenhum seguro adicional, nenhuma condição crônica.") |>
+  row_spec(0, bold = TRUE)
+```
+
+```{r, echo = FALSE}
+tabela_ajuste <- data.frame(
+  medida = c("Desvio nulo", "Desvio residual", "Log-verossimilhança", "AIC"),
+  valor = round(c(fit_pois$null.deviance, fit_pois$deviance, as.numeric(logLik(fit_pois)), AIC(fit_pois)), 1),
+  gl = c(fit_pois$df.null, fit_pois$df.residual, "-", "-")
+)
+
+knitr::kable(tabela_ajuste, position = "H", align = c("l", "c", "c"), col.names = c("Medida", "Valor", "Graus de liberdade"),
+             caption = "Medidas de ajuste do MLGen de Poisson com ligação log.") |>
+  row_spec(0, bold = TRUE)
+```
+
+\subsection{Multicolinearidade}
+
+```{r, echo = FALSE}
+vifs <- vif(fit_pois)
+
+tabela_vif <- data.frame("VIF", matrix(round(vifs, 2), nrow = 1))
+
+knitr::kable(tabela_vif, position = "H", align = c("l", rep("c", length(vifs))), col.names = c("", names(vifs)),
+             caption = "Fator de inflação da variância (VIF) das covariáveis do MLGen de Poisson.") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
