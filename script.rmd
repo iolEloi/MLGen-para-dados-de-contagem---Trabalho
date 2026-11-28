@@ -32,6 +32,7 @@ data("DoctorVisits", package = "AER")
 
 docvis <- DoctorVisits
 
+# Covariáveis inicialmente categóricas
 docvis$gender = as.factor(docvis$gender)
 docvis$private = as.factor(docvis$private)
 docvis$freepoor = as.factor(docvis$freepoor)
@@ -42,11 +43,32 @@ docvis$lchronic = as.factor(docvis$lchronic)
 
 # 1. Análise Exploratória
 
+Barplot:
 ```{r, echo=FALSE}
 barplot(table(docvis$visits))
 ```
 
 Grande concentração de 0's na variável resposta.
+
+Summary para ver questões das covariáveis:
+```{r, echo = FALSE}
+summary(docvis)
+```
+Nada tão estranho, no caso, possíveis desbalanceamentos aqui e ali, considerando que sabemos que as quantitativas disretas são
+praticamente categóricas.
+
+```{r, echo = FALSE}
+nomes <- setdiff(names(docvis)[c(3,4,5,6,7)], "visits")
+
+par(mfrow = c(1, length(docvis)), mar = c(4, 4, 2, 1))
+for (n in nomes) {
+  plot(docvis[[n]], docvis$visits, xlab = n, ylab = "visits")
+}
+```
+Mostra o padrão que tanto discutimos: primeiro, mostra que temos poucos valores que se repetem muito nas discretas. Segundo,
+o padrão da variável resposta de acordo com as covariáveis não parece ser necessariamente crescente ou decrescente, mas, devido
+a variabilidade dentro das "categorias" (valores), não dá pra ter certeza só por isso.
+
 
 # 2. Modelagem inicial
 
