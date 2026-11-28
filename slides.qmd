@@ -1,0 +1,45 @@
+---
+title: "Modelos Lineares Generalizados"
+subtitle: "Dados de contagem: Consultas médicas"
+author: "Eloi, Caio, Gabriel e Jonathan"
+format: beamer
+editor: visual
+theme: "default"
+slide-number: true
+---
+
+```{r}
+#| echo: FALSE
+#| warning: FALSE
+#| label: Carregamento das Bibliotecas
+
+library(AER)
+library(gamlss)
+library(wooldridge)
+library(MASS)
+library(car)
+library(lmtest)
+library(dplyr)
+```
+
+```{r}
+#| echo: FALSE
+#| warning: FALSE
+#| label: Carregamento dos dados
+
+data("DoctorVisits", package = "AER")
+docvis <- DoctorVisits
+
+docvis$gender = as.factor(docvis$gender)
+docvis$private = as.factor(docvis$private)
+docvis$freepoor = as.factor(docvis$freepoor)
+docvis$freerepat = as.factor(docvis$freerepat)
+docvis$nchronic = as.factor(docvis$nchronic)
+docvis$lchronic = as.factor(docvis$lchronic)
+```
+
+# Descrição do problema
+
+# Análise descritiva e exploratória
+
+# Modelo final
