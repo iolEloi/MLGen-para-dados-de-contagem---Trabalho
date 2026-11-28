@@ -251,19 +251,26 @@ que mostrou melhores resultados de diagnóstico (ou seja, melhor "ajuste"). Essa
 ```{r}
 mod_base = gamlss(visits ~.**2, family = PIG, data = docvis)
 
-#mod_step = stepGAIC(mod_base, scope = list(lower = ~1, upper = formula(mod_base)),
-#                    what = 'mu', direction = 'both', trace = FALSE, k = qchisq(0.95, 1),
-#                    parallel = 'snow', ncpus = n_cores)
+n_cores <- detectCores() - 1
+mod_step = stepGAIC(mod_base, scope = list(lower = ~1, upper = formula(mod_base)),
+                  what = 'mu', direction = 'both', trace = FALSE, k = qchisq(0.95, 1),
+                    parallel = 'snow', ncpus = )
 summary(mod_step)
 ```
 
 ### Construção do modelo final
 
 ```{r}
-fmodstep = visits ~ gender + age + income + illness + reduced + health + 
-    private + freepoor + freerepat + nchronic + gender:illness + 
-    income:freepoor + illness:reduced + illness:health + reduced:private + 
-    reduced:freerepat + health:freerepat + freepoor:nchronic
+# Esse é o que foi feito com o modelo base sendo Binomial Negativa
+# fmodstep = visits ~ gender + age + income + illness + reduced + health + 
+#    private + freepoor + freerepat + nchronic + gender:illness + 
+#    income:freepoor + illness:reduced + illness:health + reduced:private + 
+#    reduced:freerepat + health:freerepat + freepoor:nchronic
+
+# Esse foi com a PIG, é um pouco menor.
+fmodstep = visits ~ gender + age  + income + illness + reduced + health + 
+    private + freepoor + freerepat + nchronic + gender:illness  + illness:reduced + illness:health + reduced:freerepat + income:freepoor +
+    freepoor:nchronic
 
 mod_pig_final = gamlss(fmodstep, family = PIG, data = docvis)
 ```
