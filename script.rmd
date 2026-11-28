@@ -111,25 +111,13 @@ plot(mod_zipn)
 rqres.plot(mod_zipn, howmany=50, plot="all")
 ```
 
-### Mais alguns testes
+### Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa
 
-Alguns dos modelos que eu testei e que deram algum resultado (porque, por exemplo, os inflacionados de 0's, não convergiam ou não rodavam):
+
 
 ```{r, echo = TRUE}
-
-# Meio ruim
-mod_nb1 = gamlss(visits ~.**2, family = NBI, data = docvis) 
-mod_nb2 = gamlss(visits ~.**2, family = NBII, data = docvis)
-mod_pig = gamlss(visits ~.**2, family = PIG, data = docvis)
-
-# Beira o aceitável, mas um pouco duvidoso
-mod_si = gamlss(visits ~.**2, family = SI, data = docvis, 
-                control = gamlss.control(n.cyc = 100))
-mod_sic = gamlss(visits ~.**2, family = SICHEL, data = docvis, 
-                control = gamlss.control(n.cyc = 100))
-
-# Bastante decente
 mod_bnb = gamlss(visits ~.**2, family = BNB, data = docvis)
+rqres.plot(mod_bnb, howmany=50, plot="all")
 ```
 
 Foi tentado o ajuste de um modelo duplo, a performance piorou.
@@ -152,6 +140,9 @@ plot(fit)
 rqres.plot(fit, howmany=50, plot="all")
 summary(fit)
 ```
+
+Note que o ajuste de tal modelo ficou ruim, pois os resíduos estão muito dispersos, além do afunilamento claro (mesmo que esse,
+possivelmente, possa ser justificado pela "esparsidade" de pontos nas regiões em que acontece).
 
 O chunk abaixo é utilizado para calcular manualmente as distâncias de Cook, precisa de revisão.
 
@@ -177,14 +168,33 @@ plot(fitted(fit), tsi,xlab="Índice",ylab="Distância de Cook")
 
 # 3. Categorização e agrupamento
 
-Esse trecho precisa de revisão.
+Uma por uma, as tabelas de médias por valor das variáveis supostas como quantitativas, para verificação dos
+padrões de influência das mesmas na variável resposta.
 
 ```{r}
 aggregate(visits ~ reduced, data = docvis, FUN = mean)
 aggregate(visits ~ health, data = docvis, FUN = mean)
 aggregate(visits ~ age, data = docvis, FUN = mean)
+aggregate(visits ~ illness, data = docvis, FUN = mean)
+aggregate(visits ~ income, data = docvis, FUN = mean)
 ```
 
+Além disso, tabelas para checar balanceamento:
+
+```{r}
+table(docvis$reduced)
+table(docvis$health)
+table(docvis$age)
+table(docvis$health)
+table(docvis$illness)
+table(docvis$income)
+```
+
+Tiramos que, devido a pequenas distoâncias do padrão percebido para algumas categorias, as covariáveis *reduced*, 
+*health* e *age* devem ser tomadas como categóricas e suas categorias devem ser reagrupadas, a variável *income* não parece
+seguir padrão claro algum, e a variável *illness* pode ser mantida como está.
+
+#### Categorização de *reduced*:
 ```{r}
 redtime = c(0)
 
@@ -199,6 +209,7 @@ aggregate(visits ~ redtime, data = docvis, FUN = mean)
 docvis$reduced = redtime
 ```
 
+#### Categorização de *health*:
 ```{r}
 healthlvl = c(0)
 
@@ -215,7 +226,7 @@ aggregate(visits ~ healthlvl, data = docvis, FUN = mean)
 
 docvis$health = healthlvl
 ```
-
+#### Categorização de *age*:
 ```{r}
 agegroup = c(0)
 
@@ -231,22 +242,35 @@ aggregate(visits ~ agegroup, data = docvis, FUN = mean)
 docvis$age = agegroup
 ```
 
-### Seleção de variáveis (revisão)
+### Seleção de variáveis 
+
+Uma vez tratadas as covariáveis, partimos para a seleção de variáveis. Por questões computacionas, preferimos,
+ao invés de selecionar usando um modelo com base em uma distribuição de 3 parâemtros, utilizar a de 2 parâmetros
+que mostrou melhores resultados de diagnóstico (ou seja, melhor "ajuste"). Essa, no caso, foi a Poisson-Gaussiana Inversa.
 
 ```{r}
-mod_step = stepGAIC(modtest, scope = list(lower = ~1, upper = formula(modtest)),
-                    what = 'mu', direction = 'both', trace = FALSE, k = qchisq(0.95, 1),
-                    parallel = 'snow', ncpus = n_cores)
+mod_base = gamlss(visits ~.**2, family = PIG, data = docvis)
+
+n_cores <- detectCores() - 1
+mod_step = stepGAIC(mod_base, scope = list(lower = ~1, upper = formula(mod_base)),
+                  what = 'mu', direction = 'both', trace = FALSE, k = qchisq(0.95, 1),
+                    parallel = 'snow', ncpus = )
 summary(mod_step)
 ```
 
 ### Construção do modelo final
 
 ```{r}
-fmodstep = visits ~ gender + age + income + illness + reduced + health + 
-    private + freepoor + freerepat + nchronic + gender:illness + 
-    income:freepoor + illness:reduced + illness:health + reduced:private + 
-    reduced:freerepat + health:freerepat + freepoor:nchronic
+# Esse é o que foi feito com o modelo base sendo Binomial Negativa
+# fmodstep = visits ~ gender + age + income + illness + reduced + health + 
+#    private + freepoor + freerepat + nchronic + gender:illness + 
+#    income:freepoor + illness:reduced + illness:health + reduced:private + 
+#    reduced:freerepat + health:freerepat + freepoor:nchronic
+
+# Esse foi com a PIG, é um pouco menor.
+fmodstep = visits ~ gender + age  + income + illness + reduced + health + 
+    private + freepoor + freerepat + nchronic + gender:illness  + illness:reduced + illness:health + reduced:freerepat + income:freepoor +
+    freepoor:nchronic
 
 mod_pig_final = gamlss(fmodstep, family = PIG, data = docvis)
 ```
