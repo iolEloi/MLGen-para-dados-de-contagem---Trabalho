@@ -20,6 +20,11 @@ header-includes:
   - \usepackage{nicefrac}
   - \usepackage{multirow}
   - \usepackage{float}
+  - \makeatletter
+  - \def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+  - \def\maxheight{\ifdim\Gin@nat@height>\textheight\textheight\else\Gin@nat@height\fi}
+  - \makeatother
+  - \setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
   - \usepackage{array}
   - \renewcommand{\arraystretch}{1.3}
   - \usepackage{caption}
@@ -39,17 +44,15 @@ header-includes:
 ```{r setup, include=FALSE, warning = FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,fig.align = "center", fig.pos = "H")
 options(knitr.table.format = "latex", knitr.table.vline = "")
+# vírgula como separador decimal no texto, nas tabelas e nos gráficos
+# (por isso, para pegar os valores de uma variável usamos sort(unique(x)), e não names(table(x)))
+options(OutDec = ",")
 
-library(gtools)
-library(ggplot2)
-library(readr)
-library(dplyr)
-library(reshape2)
-library(gridExtra)
-library(nortest)
-library(AER)         
-library(car)    
-options(kableExtra.latex.load_packages = FALSE)  
+library(AER)
+library(car)
+library(MASS)
+library(gamlss)
+options(kableExtra.latex.load_packages = FALSE)
 library(kableExtra)
 ```
 
@@ -157,18 +160,18 @@ knitr::kable(tabela_poisson, position = "H", align = "c", col.names = c("Consult
   row_spec(0, bold = TRUE)
 ```
 
-A distribuição do número de consultas é concentrada em zero, com 79,8% dos indivíduos não indo ao médico nas duas semanas anteriores à entrevista, de forma que e os quartis de 25%, 50% e 75% são todos iguais a \textbf{zero}. A cauda, porém, é longa, chegando a 9 consultas 
+A distribuição do número de consultas é concentrada em zero, com 79,8% dos indivíduos não indo ao médico nas duas semanas anteriores à entrevista, de forma que os quartis de 25%, 50% e 75% são todos iguais a \textbf{zero}. A cauda, porém, é longa, chegando a 9 consultas.
 
-A variância amostral (0,637) é 2,11 vezes a média (0,302), traznedo um primeiro indício de \textbf{sobredispersão}. Se comparassemos com uma Poisson de mesma média , os dados têm mais zeros (4141 contra 3838 esperados), menos uns (782 contra 1158) e uma cauda mais pesada.
+A variância amostral (0,637) é 2,11 vezes a média (0,302), trazendo um primeiro indício de \textbf{sobredispersão}. Se comparássemos com uma Poisson de mesma média, os dados têm mais zeros (4141 contra 3838 esperados), menos uns (782 contra 1158) e uma cauda mais pesada.
 
-Aqui estamos supondo que todos os indivíduos têm a mesma média. Se a média varia de pessoa para pessoa, conforme a idade, o estado de saúde e o seguro, a mistura de Poissons com médias diferentes produz mais zeros e uma cauda mais longa que uma Poisson única (tem isso no livro do Gilberto)
+Aqui estamos supondo que todos os indivíduos têm a mesma média. Se a média varia de pessoa para pessoa, conforme a idade, o estado de saúde e o seguro, a mistura de Poissons com médias diferentes produz mais zeros e uma cauda mais longa que uma Poisson única. O livro do Gilberto mostra isso na parte de binomial negativa: quando a média muda de uma pessoa para outra, a variância fica igual à média mais a variância entre as pessoas, ou seja, maior que a média.
 
 \section{Resposta x Covariáveis}
 
 \subsection{Estrutura das covariáveis qualitativas}
 
 ```{r, echo = FALSE}
-# validando se existe uma galera com dois seguros e duas doenças
+# validando se existe uma galera com dois seguros ou com as duas condições crônicas
 sobreposicoes <- c(
   sum(docvis$private == "yes" & docvis$freepoor == "yes"),
   sum(docvis$private == "yes" & docvis$freerepat == "yes"),
@@ -213,7 +216,7 @@ fatores <- c("gender", "private", "freepoor", "freerepat", "nchronic", "lchronic
 tabela_fatores <- data.frame()
 for (v in fatores) {
   for (nivel in levels(docvis[[v]])) {
-    y <- docvis$visits[docvis[[v]] == nivel]   # consultas das pessoas do nivel "x'
+    y <- docvis$visits[docvis[[v]] == nivel]   # consultas das pessoas desse nível
     linha <- data.frame(variavel = v, nivel = nivel, n = length(y), media = round(mean(y), 3), variancia = round(var(y), 3), 
                         razao = round(var(y) / mean(y), 2), zeros = round(100 * mean(y == 0), 1))
     tabela_fatores <- rbind(tabela_fatores, linha)
@@ -254,13 +257,13 @@ for (v in numericas) {
   freq <- table(docvis[[v]])
   medias <- tapply(docvis$visits, docvis[[v]], mean)
   manter <- freq >= 10                       
-  valores <- as.numeric(names(freq))[manter]
+  valores <- sort(unique(docvis[[v]]))[manter]
   plot(valores, log(medias[manter]), pch = 16, main = v, xlab = v, ylab = "log(média de consultas)")
 }
 par(mfrow = c(1, 1))
 ```
 
-A média de consultas cresce com `reduced`, `illness`, `health` e `age` ediminui levemente com `income`. Em `reduced` e `illness` o crescimento não é linear na escala log, com a média subindo muito nos primeiros valores e depois estabilizando. A média de consultas vai de 0,18 (nenhum dia de atividade reduzida) para 1,09 (3 dias), mas é de apenas 1,55 com 14 dias. Em `illness`, o maior salto ocorre de 0 para 1 doença (de 0,08 para 0,30), e os aumentos seguintes são menores.
+A média de consultas cresce com `reduced`, `illness`, `health` e `age` e diminui levemente com `income`. Em `reduced` e `illness` o crescimento não é linear na escala log, com a média subindo muito nos primeiros valores e depois estabilizando. A média de consultas vai de 0,18 (nenhum dia de atividade reduzida) para 1,09 (3 dias), mas é de apenas 1,55 com 14 dias. Em `illness`, a média quase quadruplica de 0 para 1 doença (de 0,08 para 0,30) e depois sobe bem mais devagar, no máximo uns 40% a cada doença a mais.
 
 Em um modelo com ligação log, uma covariável que entra de forma linear tem efeito multiplicativo constante, por unidade, o que não reproduz uma média que estabiliza.
 
@@ -296,9 +299,9 @@ fit_pois <- glm(visits ~ gender + age + income + illness + reduced + health +
                 family = poisson(link = "log"), data = docvis)
 ```
 
-O algoritmo convergiu em `r fit_pois$iter` iterações. A Tabela 11 apresenta as estimativas e a Tabela 12, as medidas de ajuste.
+O algoritmo convergiu em `r fit_pois$iter` iterações. A Tabela \ref{tab:coefpois} apresenta as estimativas e a Tabela \ref{tab:ajustepois}, as medidas de ajuste.
 
-```{r, echo = FALSE}
+```{r coefpois, echo = FALSE}
 coefs <- summary(fit_pois)$coefficients
 
 tabela_coef <- data.frame(
@@ -306,7 +309,7 @@ tabela_coef <- data.frame(
   estimativa = round(coefs[, 1], 4),
   ep = round(coefs[, 2], 4),
   z = round(coefs[, 3], 2),
-  p_valor = ifelse(coefs[, 4] < 0.0001, "< 0.0001", format(round(coefs[, 4], 4), nsmall = 4)),
+  p_valor = ifelse(coefs[, 4] < 0.0001, "< 0,0001", format(round(coefs[, 4], 4), nsmall = 4)),
   exp_beta = round(exp(coefs[, 1]), 3)
 )
 
@@ -316,7 +319,7 @@ knitr::kable(tabela_coef, position = "H", align = c("l", rep("c", 5)), row.names
   row_spec(0, bold = TRUE)
 ```
 
-```{r, echo = FALSE}
+```{r ajustepois, echo = FALSE}
 tabela_ajuste <- data.frame(
   medida = c("Desvio nulo", "Desvio residual", "Log-verossimilhança", "AIC"),
   valor = round(c(fit_pois$null.deviance, fit_pois$deviance, as.numeric(logLik(fit_pois)), AIC(fit_pois)), 1),
@@ -341,3 +344,949 @@ knitr::kable(tabela_vif, position = "H", align = c("l", rep("c", length(vifs))),
   kable_styling(latex_options = "scale_down")
 ```
 
+Todos os VIFs ficam abaixo de 3, longe do critério $\text{VIF} \geq 10$ que o livro do Gilberto usa para indicar variância inflacionada. Isso confirma o que a matriz de correlações já mostrava.
+
+\section{Diagnóstico do modelo de Poisson}
+
+\subsection{Resíduos}
+
+```{r, echo = FALSE}
+n <- nrow(docvis)
+p <- length(coef(fit_pois))   
+
+mu_hat <- fitted(fit_pois)
+h <- hatvalues(fit_pois)   # mesma coisa que diag(H) do script do Gustavo
+
+# resíduos padronizados
+tdi <- resid(fit_pois, type = "deviance") / sqrt(1 - h)   # componente do desvio
+tsi <- resid(fit_pois, type = "pearson") / sqrt(1 - h)   # Pearson
+```
+
+```{r, echo = FALSE, fig.cap = "Resíduos componente do desvio (esquerda) e de Pearson (direita) padronizados contra os valores ajustados do MLGen de Poisson.", fig.width = 8, fig.height = 4}
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+plot(mu_hat, tdi, xlab = "Valores ajustados", ylab = "Resíduo componente do desvio")
+abline(h = c(-2, 2), lty = 2)
+plot(mu_hat, tsi, xlab = "Valores ajustados", ylab = "Resíduo de Pearson")
+abline(h = c(-2, 2), lty = 2)
+par(mfrow = c(1, 1))
+```
+
+Cada curva corresponde a um valor de $y$ (a de baixo é $y = 0$, a seguinte $y = 1$ etc.). Com médias pequenas, esses resíduos não se aproximam da normal nem quando o modelo está correto, por isso a avaliação é feita com o envelope simulado e com o resíduo quantílico.
+
+\subsection{Envelope simulado}
+
+```{r, echo = FALSE}
+X <- model.matrix(fit_pois)
+e <- matrix(0, n, 100)     # resíduos ordenados de cada amostra simulada
+desvio_sim <- numeric(100)
+pearson_sim <- numeric(100)
+
+set.seed(100)
+for (i in 1:100) {
+  resp <- rpois(n, mu_hat)                                   
+  fit <- glm(resp ~ X - 1, family = poisson(link = "log"))
+  h_s <- hatvalues(fit)
+  e[, i] <- sort(resid(fit, type = "deviance") / sqrt(1 - h_s))
+  desvio_sim[i] <- deviance(fit)
+  pearson_sim[i] <- sum(resid(fit, type = "pearson")^2)
+}
+
+e1 <- numeric(n)
+e2 <- numeric(n)
+for (i in 1:n) {
+  eo <- sort(e[i, ])
+  e1[i] <- (eo[2] + eo[3]) / 2     # inferior
+  e2[i] <- (eo[97] + eo[98]) / 2   # superior
+}
+med <- apply(e, 1, mean)
+
+fora <- mean(sort(tdi) < e1 | sort(tdi) > e2)   # proporção de pontos fora das bandas
+abaixo <- mean(sort(tdi) < e1)
+acima <- mean(sort(tdi) > e2)
+```
+
+```{r, echo = FALSE, fig.cap = "Gráfico normal de probabilidades com envelope simulado para o resíduo componente do desvio do MLGen de Poisson.", fig.width = 5, fig.height = 5}
+faixa <- range(tdi, e1, e2)
+par(pty = "s")
+qqnorm(tdi, xlab = "Percentis da N(0,1)", ylab = "Componente do desvio", ylim = faixa, pch = 16, main = "")
+par(new = TRUE)
+qqnorm(e1, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(e2, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(med, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 2, main = "")
+par(pty = "m")
+```
+
+Fora das bandas: `r round(100 * fora, 1)`% dos pontos (`r round(100 * abaixo, 1)`% abaixo da banda inferior e `r round(100 * acima, 1)`% acima da superior).
+
+\subsection{Sobredispersão}
+
+```{r, echo = FALSE}
+X2 <- sum(resid(fit_pois, type = "pearson")^2)   # estatística de Pearson
+
+tabela_disp <- data.frame(
+  medida = c("Desvio / gl", "Pearson / gl"),
+  observado = round(c(deviance(fit_pois), X2) / (n - p), 3),
+  media_sim = round(c(mean(desvio_sim), mean(pearson_sim)) / (n - p), 3),
+  min_sim = round(c(min(desvio_sim), min(pearson_sim)) / (n - p), 3),
+  max_sim = round(c(max(desvio_sim), max(pearson_sim)) / (n - p), 3)
+)
+
+knitr::kable(tabela_disp, position = "H", align = c("l", rep("c", 4)), 
+             col.names = c("Medida", "Observado", "Média (sim.)", "Mín. (sim.)", "Máx. (sim.)"),
+             caption = "Desvio e estatística de Pearson divididos pelos graus de liberdade: valor observado e valores em 100 amostras simuladas do próprio modelo de Poisson.") |>
+  row_spec(0, bold = TRUE)
+```
+
+Se o modelo de Poisson fosse correto, o desvio/gl ficaria perto de `r round(mean(desvio_sim) / (n - p), 2)`, e não de 1, e o Pearson/gl perto de 1. Os dois valores observados estão acima do máximo das 100 simulações.
+
+\subsection{Frequências observadas e esperadas pelo modelo}
+
+```{r, echo = FALSE}
+esperado_mod <- numeric(10)
+for (k in 0:9) {
+  esperado_mod[k + 1] <- sum(dpois(k, mu_hat))   # soma de P(Y_i = k) nos 5190 indivíduos
+}
+
+tabela_freq_mod <- data.frame(
+  consultas = 0:9,
+  observado = as.numeric(frequencia),
+  marginal = round(esperado_poisson, 1),
+  modelo = round(esperado_mod, 1)
+)
+
+knitr::kable(tabela_freq_mod, position = "H", align = "c", 
+             col.names = c("Consultas", "Observado", "Poisson sem covariáveis", "MLGen de Poisson"),
+             caption = "Frequências observadas e esperadas pela Poisson de mesma média e pelo MLGen de Poisson.") |>
+  row_spec(0, bold = TRUE)
+```
+
+Mesmo com as covariáveis, o MLGen de Poisson ainda prevê menos zeros que o observado (`r round(esperado_mod[1], 1)` contra 4141) e só `r round(sum(esperado_mod[5:10]), 1)` pessoas com 4 ou mais consultas, contra 63 observadas.
+
+\subsection{Resíduo quantílico aleatorizado}
+
+```{r, echo = FALSE}
+set.seed(100)
+a <- ppois(docvis$visits - 1, mu_hat)
+b <- ppois(docvis$visits, mu_hat)
+u <- runif(n, a, b)
+rq <- qnorm(u)
+```
+
+```{r, echo = FALSE, fig.cap = "Resíduo quantílico aleatorizado do MLGen de Poisson contra os valores ajustados (esquerda) e gráfico normal de probabilidades (direita).", fig.width = 8, fig.height = 4}
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+plot(mu_hat, rq, xlab = "Valores ajustados", ylab = "Resíduo quantílico")
+abline(h = c(-3, 3), lty = 2)
+qqnorm(rq, xlab = "Percentis da N(0,1)", ylab = "Resíduo quantílico", main = "")
+abline(0, 1, lty = 2)
+par(mfrow = c(1, 1))
+```
+
+Variância do resíduo quantílico: `r round(var(rq), 2)` (deveria ser 1). Resíduos com $|r^q_i| > 3$: `r round(100 * mean(abs(rq) > 3), 2)`% (esperado pela normal: 0,27%).
+
+\section{Binomial negativa}
+
+Como o Gustavo mostra na Aula 08, quando há sobredispersão a alternativa ao Poisson é a binomial negativa. Mantemos a ligação log e as covariáveis como no Poisson, para mudar uma coisa de cada vez.
+
+```{r}
+fit_bn <- glm.nb(visits ~ gender + age + income + illness + reduced + health +
+                   private + freepoor + freerepat + nchronic + lchronic,
+                 link = log, data = docvis)
+```
+
+```{r, echo = FALSE}
+coef_bn <- summary(fit_bn)$coefficients
+
+tabela_bn <- data.frame(
+  parametro = rownames(coef_bn),
+  estimativa = round(coef_bn[, 1], 4),
+  ep = round(coef_bn[, 2], 4),
+  z = round(coef_bn[, 3], 2),
+  p_valor = ifelse(coef_bn[, 4] < 0.0001, "< 0,0001", format(round(coef_bn[, 4], 4), nsmall = 4)),
+  exp_beta = round(exp(coef_bn[, 1]), 3)
+)
+
+knitr::kable(tabela_bn, position = "H", align = c("l", rep("c", 5)), row.names = FALSE,
+             col.names = c("Parâmetro", "Estimativa", "Erro-padrão", "z", "p-valor", "exp(Estimativa)"),
+             caption = "Estimativas do modelo binomial negativo com ligação log.") |>
+  row_spec(0, bold = TRUE)
+```
+
+\subsection{Poisson contra binomial negativa}
+
+```{r, echo = FALSE}
+trv <- 2 * (as.numeric(logLik(fit_bn)) - as.numeric(logLik(fit_pois)))
+p_trv <- pchisq(trv, df = 1, lower.tail = FALSE)
+```
+
+TRV de $H_0\colon$ Poisson contra $H_1\colon$ BN: $Q_{RV} =$ `r round(trv, 1)`, p-valor $<$ 0,0001. O AIC cai de `r round(AIC(fit_pois), 1)` para `r round(AIC(fit_bn), 1)`.
+
+```{r, echo = FALSE}
+mu_bn <- fitted(fit_bn)
+
+esperado_bn <- numeric(10)
+for (k in 0:9) {
+  esperado_bn[k + 1] <- sum(dnbinom(k, size = fit_bn$theta, mu = mu_bn))   # soma de P(Y_i = k) na BN
+}
+
+tabela_freq_bn <- data.frame(
+  consultas = 0:9,
+  observado = as.numeric(frequencia),
+  poisson = round(esperado_mod, 1),
+  bn = round(esperado_bn, 1)
+)
+
+knitr::kable(tabela_freq_bn, position = "H", align = "c",
+             col.names = c("Consultas", "Observado", "MLGen de Poisson", "Binomial negativa"),
+             caption = "Frequências observadas e esperadas pelos modelos de Poisson e binomial negativo (ligação log).") |>
+  row_spec(0, bold = TRUE)
+```
+
+\subsection{Envelope simulado}
+
+```{r, echo = FALSE}
+X <- model.matrix(fit_bn)
+h_bn <- hatvalues(fit_bn)
+td_bn <- resid(fit_bn, type = "deviance") / sqrt(1 - h_bn)
+
+e <- matrix(0, n, 100)
+set.seed(2026)
+for (i in 1:100) {
+  resp <- rnegbin(n, mu_bn, fit_bn$theta)          # resposta gerada pela BN ajustada
+  fit <- glm.nb(resp ~ X - 1, link = log)
+  h_s <- hatvalues(fit)
+  e[, i] <- sort(resid(fit, type = "deviance") / sqrt(1 - h_s))
+}
+
+e1 <- numeric(n)
+e2 <- numeric(n)
+for (i in 1:n) {
+  eo <- sort(e[i, ])
+  e1[i] <- (eo[2] + eo[3]) / 2
+  e2[i] <- (eo[97] + eo[98]) / 2
+}
+med <- apply(e, 1, mean)
+
+fora_bn <- mean(sort(td_bn) < e1 | sort(td_bn) > e2)
+```
+
+```{r, echo = FALSE, fig.cap = "Gráfico normal de probabilidades com envelope simulado para o resíduo componente do desvio do modelo binomial negativo (ligação log).", fig.width = 5, fig.height = 5}
+faixa <- range(td_bn, e1, e2)
+par(pty = "s")
+qqnorm(td_bn, xlab = "Percentis da N(0,1)", ylab = "Componente do desvio", ylim = faixa, pch = 16, main = "")
+par(new = TRUE)
+qqnorm(e1, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(e2, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(med, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 2, main = "")
+par(pty = "m")
+```
+
+\subsection{Resíduo quantílico}
+
+```{r, echo = FALSE}
+set.seed(2026)
+a_bn <- pnbinom(docvis$visits - 1, size = fit_bn$theta, mu = mu_bn)
+b_bn <- pnbinom(docvis$visits, size = fit_bn$theta, mu = mu_bn)
+rq_bn <- qnorm(runif(n, a_bn, b_bn))
+```
+
+```{r, echo = FALSE, fig.cap = "Resíduo quantílico aleatorizado do modelo binomial negativo (ligação log) contra os valores ajustados (esquerda) e gráfico normal de probabilidades (direita).", fig.width = 8, fig.height = 4}
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+plot(mu_bn, rq_bn, xlab = "Valores ajustados", ylab = "Resíduo quantílico")
+abline(h = c(-3, 3), lty = 2)
+qqnorm(rq_bn, xlab = "Percentis da N(0,1)", ylab = "Resíduo quantílico", main = "")
+abline(0, 1, lty = 2)
+par(mfrow = c(1, 1))
+```
+
+\subsection{Resumo}
+
+```{r, echo = FALSE}
+X2_bn <- sum(resid(fit_bn, type = "pearson")^2)
+
+tabela_comp <- data.frame(
+  modelo = c("Poisson", "Binomial negativa"),
+  loglik = round(c(as.numeric(logLik(fit_pois)), as.numeric(logLik(fit_bn))), 1),
+  aic = round(c(AIC(fit_pois), AIC(fit_bn)), 1),
+  pearson = round(c(X2, X2_bn) / (n - p), 3),
+  fora = round(100 * c(fora, fora_bn), 1),
+  zeros = round(c(esperado_mod[1], esperado_bn[1]), 1),
+  quatro = round(c(sum(esperado_mod[5:10]), sum(esperado_bn[5:10])), 1)
+)
+
+knitr::kable(tabela_comp, position = "H", align = c("l", rep("c", 6)),
+             col.names = c("Modelo", "Log-verossim.", "AIC", "Pearson / gl", "Fora do envelope (%)",
+                           "Zeros esperados", "4+ esperados"),
+             caption = "Comparação dos modelos de Poisson e binomial negativo (ligação log). Observado: 4141 zeros e 63 pessoas com 4 ou mais consultas.") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
+A BN resolve a sobredispersão e melhora muito o AIC, mas `r round(100 * fora_bn, 1)`% dos pontos ainda saem do envelope, mais que o dobro dos cerca de 5% que seriam esperados se o modelo estivesse certo. Na Aula 04, o Gustavo mostra que muitos pontos fora do envelope indicam problema na distribuição, na função de ligação ou na forma de entrada das variáveis. Como já trocamos a distribuição, sobram as outras duas.
+
+\section{Forma das covariáveis e função de ligação}
+
+\subsection{Procurando o problema}
+
+Para descobrir qual das duas é o problema, usamos dois gráficos de resíduos que também estão na Aula 04:
+
+\begin{itemize}
+\item resíduo contra cada covariável: se aparecer algum padrão, a variável entrou errada no modelo;
+\item resíduo contra os valores ajustados: se aparecer padrão, o problema provavelmente é a função de ligação.
+\end{itemize}
+
+Usamos o resíduo quantílico (na Aula 04 o Gustavo usa o componente do desvio, mas diz que qualquer outro resíduo pode ser usado). Como são 5190 pessoas, em vez de plotar todos os pontos plotamos a média do resíduo em cada valor da covariável (no último gráfico, dividimos as pessoas em 20 grupos pelo valor ajustado). Se o modelo estivesse certo, quase todos os pontos ficariam entre as linhas tracejadas.
+
+```{r, echo = FALSE, fig.cap = "Média do resíduo quantílico da BN com ligação log em cada valor das covariáveis quantitativas (valores com pelo menos 10 observações) e em 20 grupos de valores ajustados (último painel).", fig.width = 8, fig.height = 5}
+par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+for (v in c("illness", "reduced", "health", "age", "income")) {
+  freq <- table(docvis[[v]])
+  manter <- freq >= 10
+  valores <- sort(unique(docvis[[v]]))[manter]
+  media_res <- tapply(rq_bn, docvis[[v]], mean)[manter]   # média do resíduo pra cada valor da variável
+  limite <- 2 / sqrt(as.numeric(freq[manter]))     # faixa esperada se o modelo estiver certo
+  escala <- if (v == "reduced") c(-0.8, 0.8) else c(-0.4, 0.4)
+  plot(valores, media_res, pch = 16, ylim = escala, main = v, xlab = v, ylab = "Média do resíduo")
+  abline(h = 0)
+  lines(valores, limite, lty = 2)
+  lines(valores, -limite, lty = 2)
+}
+
+# último gráfico: valores ajustados divididos em 20 grupos do mesmo tamanho
+grupos <- cut(mu_bn, quantile(mu_bn, seq(0, 1, 0.05)), include.lowest = TRUE)
+media_res <- tapply(rq_bn, grupos, mean)
+limite <- 2 / sqrt(as.numeric(table(grupos)))
+plot(1:20, media_res, pch = 16, ylim = c(-0.4, 0.4), main = "valores ajustados",
+     xlab = "Grupo (menor ao maior valor ajustado)", ylab = "Média do resíduo")
+abline(h = 0)
+lines(1:20, limite, lty = 2)
+lines(1:20, -limite, lty = 2)
+par(mfrow = c(1, 1))
+```
+
+Em `health`, `age` e `income` os pontos ficam em volta do zero. Já em `reduced` e `illness` aparece um padrão: o modelo prevê consultas demais para quem está no zero e nos maiores valores, e de menos nos valores do meio (Tabela \ref{tab:faixas}). O gráfico dos valores ajustados também mostra padrão, então os dois problemas aparecem.
+
+Começamos pelas variáveis, mantendo a ligação log, que é a mais fácil de interpretar.
+
+```{r faixas, echo = FALSE}
+faixa_red <- cut(docvis$reduced, breaks = c(-1, 0, 2, 4, 7, 10, 14),
+                 labels = c("0", "1-2", "3-4", "5-7", "8-10", "11-14"))
+
+tabela_faixa <- data.frame(
+  faixa = levels(faixa_red),
+  n = as.numeric(table(faixa_red)),
+  observado = round(tapply(docvis$visits, faixa_red, mean), 2),
+  bn_log = round(tapply(fitted(fit_bn), faixa_red, mean), 2)
+)
+
+knitr::kable(tabela_faixa, position = "H", align = "c", row.names = FALSE,
+             col.names = c("Dias de atividade reduzida", "n", "Média observada", "Média prevista (BN log)"),
+             caption = "Média de consultas observada e prevista pela BN com ligação log, por faixa de reduced.") |>
+  row_spec(0, bold = TRUE)
+```
+
+\subsection{Passo 1: transformação log em reduced e illness}
+
+Olhando os resíduos e a Tabela \ref{tab:faixas}, a média de consultas sobe rápido nos primeiros dias e depois praticamente estabiliza. Isso tem cara de curva de log, e não de reta, e com a variável entrando de forma linear o modelo não consegue acompanhar. Por isso testamos uma transformação logarítmica em `reduced` e `illness`. Como as duas têm muitos zeros e $\log(0)$ não existe, usamos $\log(1 + x)$.
+
+Para conferir, refizemos o gráfico de $\log$(média) contra a covariável, que o Gustavo usa na Aula 07: se os pontos formam uma reta, a forma está boa. Com a variável original sai uma curva; com $\log(1 + x)$, os pontos ficam bem mais perto de uma reta.
+
+```{r transformacao, echo = FALSE, fig.cap = "Logaritmo da média de consultas contra reduced e illness, originais (esquerda) e em log(1 + x) (direita). Valores com pelo menos 10 observações.", fig.width = 8, fig.height = 5}
+par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+for (v in c("reduced", "illness")) {
+  freq <- table(docvis[[v]])
+  manter <- freq >= 10
+  valores <- sort(unique(docvis[[v]]))[manter]
+  medias <- tapply(docvis$visits, docvis[[v]], mean)[manter]
+  plot(valores, log(medias), pch = 16, main = v, xlab = v, ylab = "log(média)")
+  plot(log1p(valores), log(medias), pch = 16, main = paste0("log(1 + ", v, ")"),
+       xlab = paste0("log(1 + ", v, ")"), ylab = "log(média)")
+}
+par(mfrow = c(1, 1))
+```
+
+```{r}
+fit_log1p <- glm.nb(visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+                      health + private + freepoor + freerepat + nchronic + lchronic,
+                    link = log, data = docvis)
+```
+
+\subsection{Passo 2: ligação raiz quadrada}
+
+Depois da transformação, o padrão em `reduced` e `illness` diminuiu, mas o gráfico contra os valores ajustados continuou com o mesmo desenho. Pela Aula 04, isso aponta para a função de ligação. Na Aula 08, a identidade e a raiz quadrada aparecem como alternativas à log para contagem, e o Gustavo testou as duas no exemplo dos dados geriatra. A identidade não convergiu (o ajuste gera médias negativas, veja o erro abaixo), então ficamos com a raiz quadrada, $\sqrt{\mu_i} = \eta_i$.
+
+```{r, error = TRUE}
+# ligação identidade: o glm.nb não encontra coeficientes válidos
+fit_ident <- glm.nb(visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+                      health + private + freepoor + freerepat + nchronic + lchronic,
+                    link = identity, data = docvis)
+```
+
+```{r}
+fit_rl <- glm.nb(visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+                   health + private + freepoor + freerepat + nchronic + lchronic,
+                 link = sqrt, data = docvis)
+```
+
+Com a ligação raiz, $\hat\eta_i$ precisa ser positivo; o menor ficou em `r round(min(fit_rl$linear.predictors), 3)`.
+
+\subsection{Resultado}
+
+```{r, echo = FALSE}
+mu_log1p <- fitted(fit_log1p)
+set.seed(2026)
+a_l <- pnbinom(docvis$visits - 1, size = fit_log1p$theta, mu = mu_log1p)
+b_l <- pnbinom(docvis$visits, size = fit_log1p$theta, mu = mu_log1p)
+rq_log1p <- qnorm(runif(n, a_l, b_l))
+
+mu_rl <- fitted(fit_rl)
+set.seed(2026)
+a_rl <- pnbinom(docvis$visits - 1, size = fit_rl$theta, mu = mu_rl)
+b_rl <- pnbinom(docvis$visits, size = fit_rl$theta, mu = mu_rl)
+rq_rl <- qnorm(runif(n, a_rl, b_rl))
+```
+
+```{r passos, echo = FALSE, fig.cap = "Média do resíduo quantílico contra reduced, illness e 20 grupos de valores ajustados. Linha 1: BN log. Linha 2: BN log com log(1 + x). Linha 3: BN raiz com log(1 + x).", fig.width = 8, fig.height = 7.5}
+lista_rq <- list(rq_bn, rq_log1p, rq_rl)
+lista_mu <- list(mu_bn, mu_log1p, mu_rl)
+nomes <- c("log, x", "log, log(1+x)", "raiz, log(1+x)")
+
+par(mfrow = c(3, 3), mar = c(4, 4, 2, 1))
+for (j in 1:3) {
+  r <- lista_rq[[j]]
+  for (v in c("reduced", "illness")) {
+    freq <- table(docvis[[v]])
+    manter <- freq >= 10
+    valores <- sort(unique(docvis[[v]]))[manter]
+    media_res <- tapply(r, docvis[[v]], mean)[manter]
+    limite <- 2 / sqrt(as.numeric(freq[manter]))
+    escala <- if (v == "reduced") c(-0.8, 0.8) else c(-0.4, 0.4)
+    plot(valores, media_res, pch = 16, ylim = escala, main = paste0(nomes[j], ": ", v),
+         xlab = v, ylab = "Média do resíduo")
+    abline(h = 0)
+    lines(valores, limite, lty = 2)
+    lines(valores, -limite, lty = 2)
+  }
+  mu <- lista_mu[[j]]
+  grupos <- cut(mu, quantile(mu, seq(0, 1, 0.05)), include.lowest = TRUE)
+  media_res <- tapply(r, grupos, mean)
+  limite <- 2 / sqrt(as.numeric(table(grupos)))
+  plot(1:20, media_res, pch = 16, ylim = c(-0.4, 0.4), main = paste0(nomes[j], ": ajustados"),
+       xlab = "Grupo de valor ajustado", ylab = "Média do resíduo")
+  abline(h = 0)
+  lines(1:20, limite, lty = 2)
+  lines(1:20, -limite, lty = 2)
+}
+par(mfrow = c(1, 1))
+```
+
+Cada passo melhorou o problema que motivou ele: a transformação melhorou `reduced` e `illness` (da linha 1 para a 2) e a ligação raiz melhorou os valores ajustados (da linha 2 para a 3). Na linha 3, o último grupo de valores ajustados ainda fica abaixo da faixa; voltamos a ele logo abaixo.
+
+```{r}
+# testando outras opções pra comparar com o modelo do Passo 2
+# só a ligação raiz, com illness e reduced originais
+fit_raiz <- glm.nb(visits ~ gender + age + income + illness + reduced + health +
+                     private + freepoor + freerepat + nchronic + lchronic,
+                   link = sqrt, data = docvis)
+# raiz de x no lugar do log
+fit_raizx <- glm.nb(visits ~ gender + age + income + sqrt(illness) + sqrt(reduced) +
+                      health + private + freepoor + freerepat + nchronic + lchronic,
+                    link = sqrt, data = docvis)
+# illness e reduced como fator (sem impor forma nenhuma)
+fit_fator <- glm.nb(visits ~ gender + age + income + factor(illness) + factor(reduced) +
+                      health + private + freepoor + freerepat + nchronic + lchronic,
+                    link = sqrt, data = docvis)
+```
+
+```{r aics, echo = FALSE}
+modelos <- list(fit_bn, fit_log1p, fit_rl, fit_raiz, fit_raizx, fit_fator)
+
+tabela_cand <- data.frame(
+  modelo = c("BN log (inicial)", "Passo 1: log, log(1 + x)", "Passo 2: raiz, log(1 + x)",
+             "Só a ligação: raiz, x", "Raiz de x: raiz, raiz(x)", "Fator: raiz, factor(x)"),
+  coef = sapply(modelos, function(m) length(coef(m))),
+  aic = round(sapply(modelos, AIC), 1),
+  bic = round(sapply(modelos, BIC), 1)
+)
+
+knitr::kable(tabela_cand, position = "H", align = c("l", "c", "c", "c"),
+             col.names = c("Modelo (ligação, forma de illness e reduced)", "Coeficientes", "AIC", "BIC"),
+             caption = "Modelos binomiais negativos com todas as covariáveis.") |>
+  row_spec(0, bold = TRUE) |>
+  row_spec(3, bold = TRUE)
+```
+
+O modelo do Passo 2 tem o menor AIC e o menor BIC. Aproveitamos para testar algumas alternativas: trocar só a ligação não resolve, usar raiz de $x$ no lugar do log fica perto mas pior, e colocar as variáveis como fator (sem impor forma nenhuma) usa 17 coeficientes a mais e não melhora o AIC.
+
+Com a ligação raiz, os coeficientes não têm a interpretação fácil da ligação log, então vamos interpretar pelas médias previstas.
+
+\subsection{Média observada e prevista}
+
+```{r, echo = FALSE, fig.cap = "Média de consultas observada (pontos) e prevista pela BN com ligação log (tracejada) e pela BN com ligação raiz e log(1 + x) (contínua), segundo reduced e illness (valores com pelo menos 10 observações).", fig.width = 8, fig.height = 4}
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+for (v in c("reduced", "illness")) {
+  freq <- table(docvis[[v]])
+  manter <- freq >= 10
+  valores <- sort(unique(docvis[[v]]))[manter]
+  obs <- tapply(docvis$visits, docvis[[v]], mean)[manter]
+  prev_log <- tapply(fitted(fit_bn), docvis[[v]], mean)[manter]
+  prev_rl <- tapply(fitted(fit_rl), docvis[[v]], mean)[manter]
+  plot(valores, obs, pch = 16, ylim = range(obs, prev_log, prev_rl), xlab = v, ylab = "Média de consultas")
+  lines(valores, prev_log, lty = 2)
+  lines(valores, prev_rl, lty = 1)
+}
+par(mfrow = c(1, 1))
+```
+
+O que ainda sobra está principalmente nas 188 pessoas com 14 dias de atividade reduzida (o período inteiro): a média observada é 1,55 e a prevista, 1,88. Elas são a maior parte (cerca de 70%) do último grupo de valores ajustados da Figura \ref{fig:passos}. Vamos deixar isso como limitação.
+
+\subsection{O modelo corrigido}
+
+Com a forma das variáveis e a ligação resolvidas, refizemos para o modelo do Passo 2 os mesmos diagnósticos que fizemos na BN.
+
+```{r, echo = FALSE}
+coef_rl <- summary(fit_rl)$coefficients
+
+tabela_rl <- data.frame(
+  parametro = rownames(coef_rl),
+  estimativa = round(coef_rl[, 1], 4),
+  ep = round(coef_rl[, 2], 4),
+  z = round(coef_rl[, 3], 2),
+  p_valor = ifelse(coef_rl[, 4] < 0.0001, "< 0,0001", format(round(coef_rl[, 4], 4), nsmall = 4))
+)
+
+knitr::kable(tabela_rl, position = "H", align = c("l", rep("c", 4)), row.names = FALSE,
+             col.names = c("Parâmetro", "Estimativa", "Erro-padrão", "z", "p-valor"),
+             caption = "Estimativas da BN com ligação raiz e log(1 + x) em illness e reduced.") |>
+  row_spec(0, bold = TRUE)
+```
+
+$\hat\phi =$ `r round(fit_rl$theta, 3)` (EP = `r round(fit_rl$SE.theta, 3)`). Com todas as variáveis no modelo, `income`, `nchronic` e `lchronic` não deram significativas a 5%. Vamos ver isso na seleção de variáveis.
+
+```{r, echo = FALSE}
+X <- model.matrix(fit_rl)
+h_rl <- hatvalues(fit_rl)
+td_rl <- resid(fit_rl, type = "deviance") / sqrt(1 - h_rl)
+
+e <- matrix(0, n, 100)
+set.seed(2026)
+for (i in 1:100) {
+  resp <- rnegbin(n, mu_rl, fit_rl$theta)    # gerando a resposta pelo modelo corrigido
+  # com raiz o glm.nb não converge em todas as simulações (nem com valores iniciais),
+  # então phi fixo no valor estimado
+  # (em 1 das 100 simulações o glm avisa "boundary value"; tirando ela, o resultado não muda)
+  fit <- glm(resp ~ X - 1, family = negative.binomial(theta = fit_rl$theta, link = "sqrt"),
+             start = coef(fit_rl))
+  h_s <- hatvalues(fit)
+  e[, i] <- sort(resid(fit, type = "deviance") / sqrt(1 - h_s))
+}
+
+e1 <- numeric(n)
+e2 <- numeric(n)
+for (i in 1:n) {
+  eo <- sort(e[i, ])
+  e1[i] <- (eo[2] + eo[3]) / 2
+  e2[i] <- (eo[97] + eo[98]) / 2
+}
+med <- apply(e, 1, mean)
+
+fora_rl <- mean(sort(td_rl) < e1 | sort(td_rl) > e2)
+```
+
+```{r, echo = FALSE, fig.cap = "Gráfico normal de probabilidades com envelope simulado para o resíduo componente do desvio da BN com ligação raiz e log(1 + x).", fig.width = 5, fig.height = 5}
+faixa <- range(td_rl, e1, e2)
+par(pty = "s")
+qqnorm(td_rl, xlab = "Percentis da N(0,1)", ylab = "Componente do desvio", ylim = faixa, pch = 16, main = "")
+par(new = TRUE)
+qqnorm(e1, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(e2, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(med, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 2, main = "")
+par(pty = "m")
+```
+
+Agora só `r round(100 * fora_rl, 1)`% dos pontos ficam fora do envelope, dentro dos cerca de 5% que esperaríamos se o modelo estivesse certo.
+
+```{r, echo = FALSE, fig.cap = "Resíduo quantílico aleatorizado da BN com ligação raiz e log(1 + x) contra os valores ajustados (esquerda) e gráfico normal de probabilidades (direita).", fig.width = 8, fig.height = 4}
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+plot(mu_rl, rq_rl, xlab = "Valores ajustados", ylab = "Resíduo quantílico")
+abline(h = c(-3, 3), lty = 2)
+qqnorm(rq_rl, xlab = "Percentis da N(0,1)", ylab = "Resíduo quantílico", main = "")
+abline(0, 1, lty = 2)
+par(mfrow = c(1, 1))
+```
+
+```{r, echo = FALSE}
+X2_rl <- sum(resid(fit_rl, type = "pearson")^2)
+
+esperado_rl <- numeric(10)
+for (k in 0:9) {
+  esperado_rl[k + 1] <- sum(dnbinom(k, size = fit_rl$theta, mu = mu_rl))   # soma de P(Y_i = k) no modelo corrigido
+}
+
+tabela_final <- data.frame(
+  modelo = c("Poisson", "BN log", "BN raiz, log(1 + x)"),
+  aic = round(c(AIC(fit_pois), AIC(fit_bn), AIC(fit_rl)), 1),
+  pearson = round(c(X2, X2_bn, X2_rl) / (n - p), 3),
+  fora = round(100 * c(fora, fora_bn, fora_rl), 1),
+  zeros = round(c(esperado_mod[1], esperado_bn[1], esperado_rl[1]), 1),
+  quatro = round(c(sum(esperado_mod[5:10]), sum(esperado_bn[5:10]), sum(esperado_rl[5:10])), 1)
+)
+
+knitr::kable(tabela_final, position = "H", align = c("l", rep("c", 5)),
+             col.names = c("Modelo", "AIC", "Pearson / gl", "Fora do envelope (%)", "Zeros esperados", "4+ esperados"),
+             caption = "Comparação dos três modelos. Observado: 4141 zeros e 63 pessoas com 4 ou mais consultas.") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
+No fim, o modelo corrigido ficou com o menor AIC, Pearson/gl perto de 1 e o envelope dentro do esperado. Ele também acerta bem a quantidade de zeros (4169 previstos contra 4141 observados), então não vimos necessidade de um modelo com excesso de zeros.
+
+\section{Seleção de variáveis e modelo final}
+
+\subsection{Seleção pelo stepwise}
+
+Com a forma do modelo definida, falta decidir quais variáveis ficam. Na Aula 05, o Gustavo apresenta o stepwise com o AIC e mostra que, para uma variável, usar o AIC equivale a fazer um TRV com nível de 15,7%. Rodamos o stepwise nos dois sentidos (\textit{both}) a partir do modelo do Passo 2, com o AIC e também com o BIC, que pune mais cada parâmetro.
+
+```{r}
+sel_aic <- stepAIC(fit_rl, direction = "both", trace = FALSE)
+# k = log(n) troca o AIC pelo BIC
+sel_bic <- stepAIC(fit_rl, direction = "both", k = log(n), trace = FALSE)
+```
+
+```{r selecao, echo = FALSE}
+vars_completo <- attr(terms(fit_rl), "term.labels")
+tirou_aic <- setdiff(vars_completo, attr(terms(sel_aic), "term.labels"))   # variáveis que o stepwise tirou
+tirou_bic <- setdiff(vars_completo, attr(terms(sel_bic), "term.labels"))
+
+tabela_sel <- data.frame(
+  modelo = c("Completo (Passo 2)", "Stepwise com AIC", "Stepwise com BIC"),
+  retiradas = c("nenhuma", paste(tirou_aic, collapse = ", "), paste(tirou_bic, collapse = ", ")),
+  coef = c(length(coef(fit_rl)), length(coef(sel_aic)), length(coef(sel_bic))),
+  aic = round(c(AIC(fit_rl), AIC(sel_aic), AIC(sel_bic)), 1),
+  bic = round(c(BIC(fit_rl), BIC(sel_aic), BIC(sel_bic)), 1)
+)
+
+knitr::kable(tabela_sel, position = "H", align = c("l", "l", "c", "c", "c"),
+             col.names = c("Modelo", "Variáveis retiradas", "Coeficientes", "AIC", "BIC"),
+             caption = "Resultado do stepwise a partir do modelo do Passo 2.") |>
+  row_spec(0, bold = TRUE)
+```
+
+O AIC tira só `nchronic`. O BIC tira também `income`, `lchronic` e `freepoor`. Para decidir entre os dois, usamos os testes de hipóteses da Aula 03.
+
+\subsection{Testes de hipóteses}
+
+A Aula 03 traz quatro testes para $H_0\colon \beta_b = 0$: razão de verossimilhanças ($Q_{RV}$), escore ($Q_E$), Wald ($Q_W$) e gradiente ($Q_G$), e a Aula 08 diz que eles também podem ser usados na binomial negativa. Os quatro seguem aproximadamente uma qui-quadrado, com graus de liberdade igual ao número de parâmetros testados.
+
+Para usar as fórmulas dos slides, deixamos o $\phi$ fixo no valor estimado, como no envelope. A Aula 08 diz que, com $\phi$ conhecido, a binomial negativa pertence à família exponencial linear, então as fórmulas da Aula 03 valem do mesmo jeito que num MLGen. Conferimos que fixar o $\phi$ não muda o resultado: o TRV com o $\phi$ reestimado em cada modelo dá quase o mesmo valor. No código, `U_til` é o escore $\tilde{U}$ e `K_til` e `K_chapeu` são as informações de Fisher $\tilde{K}$ e $\hat{K}$ dos slides.
+
+Primeiro ajustamos o modelo sem `nchronic`, que é o escolhido pelo stepwise com AIC:
+
+```{r}
+fit_final <- glm.nb(visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+                      health + private + freepoor + freerepat + lchronic,
+                    link = sqrt, data = docvis)
+```
+
+```{r}
+# os quatro testes da Aula 03 (RV, escore, Wald e gradiente) para H0: beta_b = 0
+# completo e reduzido: fórmulas dos dois modelos; b: nomes dos coeficientes testados
+quatro_testes <- function(completo, reduzido, b) {
+  familia <- negative.binomial(theta = fit_final$theta, link = "sqrt")   # phi fixo
+  mc <- glm(completo, family = familia, data = docvis)   # modelo completo (EMV)
+  mr <- glm(reduzido, family = familia, data = docvis)   # modelo sob H0 (EMV restrito)
+
+  X <- model.matrix(mc)
+  w_til <- mr$weights      # pesos no EMV sob H0
+  w_chapeu <- mc$weights   # pesos no EMV
+
+  # mesma conta do t(X)%*%W%*%X do script do Gustavo,
+  # sem montar a matriz W (5190 x 5190)
+  K_til <- t(X) %*% (w_til * X)
+  K_chapeu <- t(X) %*% (w_chapeu * X)
+  U_til <- t(X) %*% (w_til * residuals(mr, type = "working"))   # escore no EMV sob H0
+  beta_b <- coef(mc)[b]
+
+  Q_RV <- 2 * (as.numeric(logLik(mc)) - as.numeric(logLik(mr)))
+  Q_E <- t(U_til[b, ]) %*% solve(K_til)[b, b] %*% U_til[b, ]
+  Q_W <- t(beta_b) %*% solve(solve(K_chapeu)[b, b]) %*% beta_b
+  Q_G <- t(U_til[b, ]) %*% beta_b
+  c(Q_RV, Q_E, Q_W, Q_G)
+}
+```
+
+```{r}
+f_completo <- visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+  health + private + freepoor + freerepat + nchronic + lchronic
+f_final <- visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+  health + private + freepoor + freerepat + lchronic
+
+t1 <- quatro_testes(f_completo, f_final, "nchronicyes")
+t2 <- quatro_testes(f_final, update(f_final, . ~ . - income), "income")
+t3 <- quatro_testes(f_final, update(f_final, . ~ . - lchronic), "lchronicyes")
+t4 <- quatro_testes(f_final, update(f_final, . ~ . - income - lchronic - freepoor),
+                    c("income", "lchronicyes", "freepooryes"))
+t5 <- quatro_testes(f_final, update(f_final, . ~ . - private - freepoor - freerepat),
+                    c("privateyes", "freepooryes", "freerepatyes"))
+```
+
+```{r testes, echo = FALSE}
+estat <- rbind(t1, t2, t3, t4, t5)
+gl <- c(1, 1, 1, 3, 3)
+pval <- pchisq(estat, df = gl, lower.tail = FALSE)   # p-valor de cada estatística
+ptxt <- ifelse(pval < 0.001, "< 0,001", format(round(pval, 3), nsmall = 3))
+
+tabela_testes <- data.frame(
+  hipotese = c("nchronic = 0 (modelo completo)", "income = 0", "lchronic = 0",
+               "income = lchronic = freepoor = 0", "private = freepoor = freerepat = 0"),
+  gl = gl,
+  rv = paste0(format(round(estat[, 1], 2), nsmall = 2), " (", ptxt[, 1], ")"),
+  esc = paste0(format(round(estat[, 2], 2), nsmall = 2), " (", ptxt[, 2], ")"),
+  wald = paste0(format(round(estat[, 3], 2), nsmall = 2), " (", ptxt[, 3], ")"),
+  grad = paste0(format(round(estat[, 4], 2), nsmall = 2), " (", ptxt[, 4], ")")
+)
+
+knitr::kable(tabela_testes, position = "H", align = c("l", rep("c", 5)), row.names = FALSE,
+             col.names = c("$H_0$", "gl", "$Q_{RV}$ (p)", "$Q_E$ (p)", "$Q_W$ (p)", "$Q_G$ (p)"),
+             escape = FALSE,
+             caption = "Estatísticas dos quatro testes da Aula 03 e p-valores (entre parênteses).") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
+Os quatro testes dão praticamente o mesmo resultado, o que é esperado numa amostra grande. Lendo linha por linha:
+
+\begin{itemize}
+\item \texttt{nchronic} não é significativa (p perto de 0,45), então sai do modelo, como no stepwise.
+\item \texttt{income} (p perto de 0,15) e \texttt{lchronic} (p perto de 0,08) não são significativas a 5\% sozinhas, mas o p-valor do TRV das duas fica abaixo dos 15,7\% que equivalem ao AIC, por isso o stepwise com AIC manteve as duas.
+\item Testando juntas as três variáveis que o BIC tiraria, os quatro testes rejeitam $H_0$ a 5\%. Por isso ficamos com o modelo do AIC.
+\item O bloco dos seguros é bem significativo: o tipo de seguro muda o número de consultas.
+\end{itemize}
+
+\subsection{Modelo final}
+
+O modelo final é a BN com ligação raiz quadrada, $\log(1+x)$ em `illness` e `reduced` e sem `nchronic`:
+
+$$
+\begin{aligned}
+\sqrt{\mu_i} &= \beta_0 + \beta_1\,\texttt{female}_i + \beta_2\,\texttt{age}_i + \beta_3\,\texttt{income}_i + \beta_4\log(1 + \texttt{illness}_i) + \beta_5\log(1 + \texttt{reduced}_i) \\
+&\quad + \beta_6\,\texttt{health}_i + \beta_7\,\texttt{private}_i + \beta_8\,\texttt{freepoor}_i + \beta_9\,\texttt{freerepat}_i + \beta_{10}\,\texttt{lchronic}_i
+\end{aligned}
+$$
+
+```{r, echo = FALSE}
+coef_final <- summary(fit_final)$coefficients
+
+tabela_final_coef <- data.frame(
+  parametro = rownames(coef_final),
+  estimativa = round(coef_final[, 1], 4),
+  ep = round(coef_final[, 2], 4),
+  z = round(coef_final[, 3], 2),
+  p_valor = ifelse(coef_final[, 4] < 0.0001, "< 0,0001", format(round(coef_final[, 4], 4), nsmall = 4))
+)
+
+knitr::kable(tabela_final_coef, position = "H", align = c("l", rep("c", 4)), row.names = FALSE,
+             col.names = c("Parâmetro", "Estimativa", "Erro-padrão", "z", "p-valor"),
+             caption = "Estimativas do modelo final.") |>
+  row_spec(0, bold = TRUE)
+```
+
+$\hat\phi =$ `r round(fit_final$theta, 3)` (EP = `r round(fit_final$SE.theta, 3)`), AIC = `r round(AIC(fit_final), 1)` e BIC = `r round(BIC(fit_final), 1)`.
+
+\subsection{Diagnóstico do modelo final}
+
+Seguimos os gráficos que o Gustavo faz nos scripts da disciplina: alavanca, resíduo componente do desvio, resíduo de Pearson e distância de Cook.
+
+```{r}
+mu_final <- fitted(fit_final)
+
+# hatvalues dá a mesma coisa que diag(H) do script do Gustavo
+# (com n = 5190 a matriz H, de 5190 x 5190, fica grande demais para montar)
+h_final <- hatvalues(fit_final)
+# resíduos padronizados (componente do desvio e Pearson) e distância de Cook
+tdi_final <- resid(fit_final, type = "deviance") / sqrt(1 - h_final)
+tsi_final <- resid(fit_final, type = "pearson") / sqrt(1 - h_final)
+ldi_final <- h_final * (tsi_final^2) / (1 - h_final)
+
+maiores_h <- order(h_final, decreasing = TRUE)[1:3]       # 3 maiores alavancas
+maiores_cook <- order(ldi_final, decreasing = TRUE)[1:3]  # 3 maiores distâncias de Cook
+```
+
+```{r, echo = FALSE, fig.cap = "Diagnóstico do modelo final: alavanca, resíduo componente do desvio e resíduo de Pearson contra os valores ajustados, e distância de Cook contra o índice. Os números indicam as 3 maiores alavancas e as 3 maiores distâncias de Cook.", fig.width = 8, fig.height = 7}
+par(mfrow = c(2, 2), mar = c(4, 4, 1, 1))
+plot(mu_final, h_final, xlab = "Valores ajustados", ylab = "Alavanca")
+text(mu_final[maiores_h], h_final[maiores_h], maiores_h, pos = 4, cex = 0.8)
+plot(mu_final, tdi_final, xlab = "Valores ajustados", ylab = "Resíduo componente do desvio")
+abline(h = c(-3, 3), lty = 2)
+plot(mu_final, tsi_final, xlab = "Valores ajustados", ylab = "Resíduo de Pearson")
+abline(h = c(-3, 3), lty = 2)
+plot(ldi_final, xlab = "Índice", ylab = "Distância de Cook")
+text(maiores_cook, ldi_final[maiores_cook], maiores_cook, pos = 4, cex = 0.8)
+par(mfrow = c(1, 1))
+```
+
+A maior alavanca é `r round(max(h_final), 3)`. Pelo critério $h_{ii} > 2p/n$ do livro do Gilberto (aqui, `r round(2 * length(coef(fit_final)) / n, 4)`), `r sum(h_final > 2 * length(coef(fit_final)) / n)` pessoas passam do limite. As três maiores alavancas (observações `r paste(maiores_h, collapse = ", ")`) têm escore de saúde 11 ou 12, valor que só 43 pessoas da base têm. Mas alavanca alta não quer dizer que a pessoa muda as estimativas; isso vemos pela distância de Cook e pelo ajuste sem os pontos mais influentes, mais abaixo.
+
+Só `r sum(abs(tdi_final) > 3)` pessoas têm resíduo componente do desvio acima de 3 em módulo. As três maiores distâncias de Cook (observações `r paste(maiores_cook, collapse = ", ")`) são pessoas jovens (19 a 22 anos), sem dias de atividade reduzida e com no máximo uma doença, que foram ao médico de 1 a 4 vezes. O modelo prevê poucas consultas para elas, por isso o resíduo fica grande. Duas delas têm seguro gratuito por baixa renda (`freepoor`).
+
+A Aula 04 também pede o resíduo contra as variáveis que estão no modelo e contra as que ficaram de fora (aqui, `nchronic`), além do resíduo contra os valores ajustados. Refizemos o gráfico que usamos na Seção 7 com o resíduo quantílico do modelo final e, para as variáveis qualitativas, calculamos a média do resíduo em cada nível.
+
+```{r, echo = FALSE}
+set.seed(2026)
+a_f <- pnbinom(docvis$visits - 1, size = fit_final$theta, mu = mu_final)
+b_f <- pnbinom(docvis$visits, size = fit_final$theta, mu = mu_final)
+rq_final <- qnorm(runif(n, a_f, b_f))
+```
+
+```{r, echo = FALSE, fig.cap = "Média do resíduo quantílico do modelo final em cada valor das covariáveis quantitativas (valores com pelo menos 10 observações) e em 20 grupos de valores ajustados (último painel).", fig.width = 8, fig.height = 5}
+par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+for (v in c("illness", "reduced", "health", "age", "income")) {
+  freq <- table(docvis[[v]])
+  manter <- freq >= 10
+  valores <- sort(unique(docvis[[v]]))[manter]
+  media_res <- tapply(rq_final, docvis[[v]], mean)[manter]
+  limite <- 2 / sqrt(as.numeric(freq[manter]))
+  escala <- if (v == "reduced") c(-0.8, 0.8) else c(-0.4, 0.4)
+  plot(valores, media_res, pch = 16, ylim = escala, main = v, xlab = v, ylab = "Média do resíduo")
+  abline(h = 0)
+  lines(valores, limite, lty = 2)
+  lines(valores, -limite, lty = 2)
+}
+
+grupos <- cut(mu_final, quantile(mu_final, seq(0, 1, 0.05)), include.lowest = TRUE)
+media_res <- tapply(rq_final, grupos, mean)
+limite <- 2 / sqrt(as.numeric(table(grupos)))
+plot(1:20, media_res, pch = 16, ylim = c(-0.4, 0.4), main = "valores ajustados",
+     xlab = "Grupo (menor ao maior valor ajustado)", ylab = "Média do resíduo")
+abline(h = 0)
+lines(1:20, limite, lty = 2)
+lines(1:20, -limite, lty = 2)
+par(mfrow = c(1, 1))
+```
+
+```{r, echo = FALSE}
+# média do resíduo em cada nível das qualitativas (nchronic ficou fora do modelo)
+fatores_final <- c("gender", "private", "freepoor", "freerepat", "lchronic", "nchronic")
+
+tabela_res <- data.frame()
+for (v in fatores_final) {
+  for (nivel in levels(docvis[[v]])) {
+    r <- rq_final[docvis[[v]] == nivel]   # resíduos das pessoas desse nível
+    linha <- data.frame(variavel = v, nivel = nivel, n = length(r),
+                        media = round(mean(r), 3), limite = round(2 / sqrt(length(r)), 3))
+    tabela_res <- rbind(tabela_res, linha)
+  }
+}
+
+knitr::kable(tabela_res, position = "H", align = c("l", "l", "c", "c", "c"),
+             col.names = c("Variável", "Nível", "n", "Média do resíduo", "Faixa ($\\pm 2/\\sqrt{n}$)"),
+             escape = FALSE,
+             caption = "Média do resíduo quantílico do modelo final em cada nível das variáveis qualitativas. nchronic não está no modelo.") |>
+  row_spec(0, bold = TRUE)
+```
+
+Nas variáveis qualitativas, todas as médias ficam dentro da faixa, inclusive em `nchronic`, o que confirma que ela pode sair do modelo.
+
+Nas quantitativas, só o valor de 14 dias em `reduced` sai com clareza, que é a limitação que já tínhamos visto na Seção 7; os outros pontos fora passam da linha por muito pouco, o que acontece por acaso quando são muitos valores. Nos valores ajustados, os dois últimos grupos saem da faixa pelo mesmo motivo: o modelo prevê um pouco de menos para quem tem de 2 a 7 dias de atividade reduzida e demais para quem tem 14 dias.
+
+```{r, echo = FALSE}
+X <- model.matrix(fit_final)
+
+e <- matrix(0, n, 100)
+set.seed(2026)
+for (i in 1:100) {
+  resp <- rnegbin(n, mu_final, fit_final$theta)    # gerando a resposta pelo modelo final
+  # phi fixo no valor estimado, como no envelope da Seção 7
+  # (trocando por glm.nb(resp ~ X - 1, link = sqrt, start = coef(fit_final),
+  #  init.theta = fit_final$theta), que reestima o phi, ficam 2,6% dos pontos fora)
+  fit <- glm(resp ~ X - 1, family = negative.binomial(theta = fit_final$theta, link = "sqrt"),
+             start = coef(fit_final))
+  h_s <- hatvalues(fit)
+  e[, i] <- sort(resid(fit, type = "deviance") / sqrt(1 - h_s))
+}
+
+e1 <- numeric(n)
+e2 <- numeric(n)
+for (i in 1:n) {
+  eo <- sort(e[i, ])
+  e1[i] <- (eo[2] + eo[3]) / 2
+  e2[i] <- (eo[97] + eo[98]) / 2
+}
+med <- apply(e, 1, mean)
+
+fora_final <- mean(sort(tdi_final) < e1 | sort(tdi_final) > e2)
+```
+
+```{r, echo = FALSE, fig.cap = "Gráfico normal de probabilidades com envelope simulado para o resíduo componente do desvio do modelo final.", fig.width = 5, fig.height = 5}
+faixa <- range(tdi_final, e1, e2)
+par(pty = "s")
+qqnorm(tdi_final, xlab = "Percentis da N(0,1)", ylab = "Componente do desvio", ylim = faixa, pch = 16, main = "")
+par(new = TRUE)
+qqnorm(e1, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(e2, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 1, main = "")
+par(new = TRUE)
+qqnorm(med, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 2, main = "")
+par(pty = "m")
+```
+
+No envelope, `r round(100 * fora_final, 1)`% dos pontos ficam fora das bandas, dentro dos cerca de 5% esperados. No envelope da binomial negativa do livro do Gilberto (Apêndice B), o $\phi$ é reestimado em cada simulação. Testamos assim também e ficaram só 2,6% dos pontos fora. Com o $\phi$ fixo as bandas ficam um pouco mais estreitas, então o nosso resultado é o mais exigente dos dois.
+
+Para o resíduo quantílico, usamos o `gamlss`, como o Gustavo faz nos scripts. A família `NBI` com ligação raiz é o mesmo modelo do `glm.nb` (dá as mesmas estimativas e o mesmo AIC).
+
+```{r, results = "hide", fig.cap = "Resíduo quantílico aleatorizado do modelo final (gamlss): contra os valores ajustados, contra o índice, densidade e gráfico normal de probabilidades.", fig.width = 8, fig.height = 7}
+fit_final_g <- gamlss(visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+                        health + private + freepoor + freerepat + lchronic,
+                      family = NBI(mu.link = "sqrt"), data = docvis, trace = FALSE)
+plot(fit_final_g)
+```
+
+Contra os valores ajustados, a nuvem de pontos fica em volta do zero, e a densidade e o gráfico normal ficam próximos da N(0,1).
+
+No gráfico contra o índice, que é o primeiro gráfico da Aula 04 (dependência pela ordem das observações), aparecem dois blocos. Isso é só a ordem da base: primeiro vêm as 1049 pessoas que foram ao médico pelo menos uma vez e depois os 4141 zeros. Como cada linha é uma pessoa diferente, entrevistada uma vez só, isso não indica dependência.
+
+Como o resíduo quantílico é aleatorizado, o livro do Gilberto sugere olhar várias realizações dele no *worm plot*, que ele descreve como um refinamento do gráfico normal de probabilidades: se o modelo estiver certo, os pontos ficam em volta do zero. Fizemos isso para 50 realizações com o `rqres.plot`, o mesmo comando que usamos no script do grupo.
+
+```{r, results = "hide", fig.cap = "Worm plot de 50 realizações do resíduo quantílico do modelo final (rqres.plot). Os pontos cinza são as realizações, os pontos pretos são a mediana delas e as curvas tracejadas, as faixas de 95\\%.", fig.width = 7, fig.height = 4.5}
+set.seed(2026)
+rqres.plot(fit_final_g, howmany = 50, plot = "all")
+```
+
+Os pontos pretos ficam perto do zero e dentro das faixas em quase todo o gráfico; só a cauda de cima sai um pouco, que são as poucas pessoas com muitas consultas.
+
+\subsection{Observações influentes}
+
+Como nos scripts do Gustavo, ajustamos o modelo de novo sem as observações com maior distância de Cook e comparamos as estimativas.
+
+```{r}
+fit_sem <- glm.nb(visits ~ gender + age + income + log1p(illness) + log1p(reduced) +
+                    health + private + freepoor + freerepat + lchronic,
+                  link = sqrt, data = docvis, subset = -maiores_cook)
+```
+
+```{r, echo = FALSE}
+coef_sem <- summary(fit_sem)$coefficients
+
+tabela_sem <- data.frame(
+  parametro = rownames(coef_final),
+  todos = round(coef_final[, 1], 4),
+  sem = round(coef_sem[, 1], 4),
+  variacao = round(100 * (coef_sem[, 1] - coef_final[, 1]) / coef_final[, 1], 1),
+  p_todos = ifelse(coef_final[, 4] < 0.0001, "< 0,0001", format(round(coef_final[, 4], 4), nsmall = 4)),
+  p_sem = ifelse(coef_sem[, 4] < 0.0001, "< 0,0001", format(round(coef_sem[, 4], 4), nsmall = 4))
+)
+
+knitr::kable(tabela_sem, position = "H", align = c("l", rep("c", 5)), row.names = FALSE,
+             col.names = c("Parâmetro", "Com todos", "Sem as 3", "Variação (%)", "p-valor com todos", "p-valor sem as 3"),
+             caption = paste0("Estimativas do modelo final com todas as observações e sem as observações ",
+                              paste(maiores_cook, collapse = ", "), ".")) |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(latex_options = "scale_down")
+```
+
+A estimativa que mais muda é a de `freepoor`, que fica maior em módulo e mais significativa sem esses pontos. Nenhuma variável muda de conclusão a 5%. Como são pessoas reais, sem erro aparente nos dados, mantemos todas as observações. Fica registrado que o efeito de `freepoor` depende de poucas pessoas.
