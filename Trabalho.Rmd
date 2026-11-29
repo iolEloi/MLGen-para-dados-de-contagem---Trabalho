@@ -1288,5 +1288,3 @@ knitr::kable(tabela_sem, position = "H", align = c("l", rep("c", 5)), row.names 
   row_spec(0, bold = TRUE) |>
   kable_styling(latex_options = "scale_down")
 ```
-
-A estimativa que mais muda é a de `freepoor`, que fica maior em módulo e mais significativa sem esses pontos. Nenhuma variável muda de conclusão a 5%. Como são pessoas reais, sem erro aparente nos dados, mantemos todas as observações. Fica registrado que o efeito de `freepoor` depende de poucas pessoas.
