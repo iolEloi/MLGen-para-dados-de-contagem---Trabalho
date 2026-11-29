@@ -344,7 +344,7 @@ knitr::kable(tabela_vif, position = "H", align = c("l", rep("c", length(vifs))),
   kable_styling(latex_options = "scale_down")
 ```
 
-Todos os VIFs ficam abaixo de 3, longe do critério $\text{VIF} \geq 10$ que o livro do Gilberto usa para indicar variância inflacionada. Isso confirma o que a matriz de correlações já mostrava.
+Todos os VIFs ficam abaixo de 3, longe do critério usual de $\text{VIF} \geq 10$ para indicar variância inflacionada. Isso confirma o que a matriz de correlações já mostrava.
 
 \section{Diagnóstico do modelo de Poisson}
 
@@ -352,7 +352,6 @@ Todos os VIFs ficam abaixo de 3, longe do critério $\text{VIF} \geq 10$ que o l
 
 ```{r, echo = FALSE}
 n <- nrow(docvis)
-p <- length(coef(fit_pois))   
 
 mu_hat <- fitted(fit_pois)
 h <- hatvalues(fit_pois)   # mesma coisa que diag(H) do script do Gustavo
@@ -378,8 +377,6 @@ Cada curva corresponde a um valor de $y$ (a de baixo é $y = 0$, a seguinte $y =
 ```{r, echo = FALSE}
 X <- model.matrix(fit_pois)
 e <- matrix(0, n, 100)     # resíduos ordenados de cada amostra simulada
-desvio_sim <- numeric(100)
-pearson_sim <- numeric(100)
 
 set.seed(100)
 for (i in 1:100) {
@@ -387,8 +384,6 @@ for (i in 1:100) {
   fit <- glm(resp ~ X - 1, family = poisson(link = "log"))
   h_s <- hatvalues(fit)
   e[, i] <- sort(resid(fit, type = "deviance") / sqrt(1 - h_s))
-  desvio_sim[i] <- deviance(fit)
-  pearson_sim[i] <- sum(resid(fit, type = "pearson")^2)
 }
 
 e1 <- numeric(n)
@@ -420,27 +415,6 @@ par(pty = "m")
 
 Fora das bandas: `r round(100 * fora, 1)`% dos pontos (`r round(100 * abaixo, 1)`% abaixo da banda inferior e `r round(100 * acima, 1)`% acima da superior).
 
-\subsection{Sobredispersão}
-
-```{r, echo = FALSE}
-X2 <- sum(resid(fit_pois, type = "pearson")^2)   # estatística de Pearson
-
-tabela_disp <- data.frame(
-  medida = c("Desvio / gl", "Pearson / gl"),
-  observado = round(c(deviance(fit_pois), X2) / (n - p), 3),
-  media_sim = round(c(mean(desvio_sim), mean(pearson_sim)) / (n - p), 3),
-  min_sim = round(c(min(desvio_sim), min(pearson_sim)) / (n - p), 3),
-  max_sim = round(c(max(desvio_sim), max(pearson_sim)) / (n - p), 3)
-)
-
-knitr::kable(tabela_disp, position = "H", align = c("l", rep("c", 4)), 
-             col.names = c("Medida", "Observado", "Média (sim.)", "Mín. (sim.)", "Máx. (sim.)"),
-             caption = "Desvio e estatística de Pearson divididos pelos graus de liberdade: valor observado e valores em 100 amostras simuladas do próprio modelo de Poisson.") |>
-  row_spec(0, bold = TRUE)
-```
-
-Se o modelo de Poisson fosse correto, o desvio/gl ficaria perto de `r round(mean(desvio_sim) / (n - p), 2)`, e não de 1, e o Pearson/gl perto de 1. Os dois valores observados estão acima do máximo das 100 simulações.
-
 \subsection{Frequências observadas e esperadas pelo modelo}
 
 ```{r, echo = FALSE}
@@ -462,7 +436,7 @@ knitr::kable(tabela_freq_mod, position = "H", align = "c",
   row_spec(0, bold = TRUE)
 ```
 
-Mesmo com as covariáveis, o MLGen de Poisson ainda prevê menos zeros que o observado (`r round(esperado_mod[1], 1)` contra 4141) e só `r round(sum(esperado_mod[5:10]), 1)` pessoas com 4 ou mais consultas, contra 63 observadas.
+Mesmo com as covariáveis, o MLGen de Poisson ainda prevê menos zeros que o observado (`r round(esperado_mod[1], 1)` contra 4141) e só `r round(sum(esperado_mod[5:10]), 1)` pessoas com 4 ou mais consultas, contra 63 observadas. Junto com o envelope, isso confirma a sobredispersão que já aparecia na descritiva: os dados variam mais do que o Poisson consegue acomodar.
 
 \subsection{Resíduo quantílico aleatorizado}
 
@@ -605,27 +579,24 @@ par(mfrow = c(1, 1))
 \subsection{Resumo}
 
 ```{r, echo = FALSE}
-X2_bn <- sum(resid(fit_bn, type = "pearson")^2)
-
 tabela_comp <- data.frame(
   modelo = c("Poisson", "Binomial negativa"),
   loglik = round(c(as.numeric(logLik(fit_pois)), as.numeric(logLik(fit_bn))), 1),
   aic = round(c(AIC(fit_pois), AIC(fit_bn)), 1),
-  pearson = round(c(X2, X2_bn) / (n - p), 3),
   fora = round(100 * c(fora, fora_bn), 1),
   zeros = round(c(esperado_mod[1], esperado_bn[1]), 1),
   quatro = round(c(sum(esperado_mod[5:10]), sum(esperado_bn[5:10])), 1)
 )
 
-knitr::kable(tabela_comp, position = "H", align = c("l", rep("c", 6)),
-             col.names = c("Modelo", "Log-verossim.", "AIC", "Pearson / gl", "Fora do envelope (%)",
+knitr::kable(tabela_comp, position = "H", align = c("l", rep("c", 5)),
+             col.names = c("Modelo", "Log-verossim.", "AIC", "Fora do envelope (%)",
                            "Zeros esperados", "4+ esperados"),
              caption = "Comparação dos modelos de Poisson e binomial negativo (ligação log). Observado: 4141 zeros e 63 pessoas com 4 ou mais consultas.") |>
   row_spec(0, bold = TRUE) |>
   kable_styling(latex_options = "scale_down")
 ```
 
-A BN resolve a sobredispersão e melhora muito o AIC, mas `r round(100 * fora_bn, 1)`% dos pontos ainda saem do envelope, mais que o dobro dos cerca de 5% que seriam esperados se o modelo estivesse certo. Na Aula 04, o Gustavo mostra que muitos pontos fora do envelope indicam problema na distribuição, na função de ligação ou na forma de entrada das variáveis. Como já trocamos a distribuição, sobram as outras duas.
+A BN melhora muito o AIC e passa a prever bem a quantidade de zeros e a cauda, ou seja, dá conta da sobredispersão, mas `r round(100 * fora_bn, 1)`% dos pontos ainda saem do envelope, mais que o dobro dos cerca de 5% que seriam esperados se o modelo estivesse certo. Na Aula 04, o Gustavo mostra que muitos pontos fora do envelope indicam problema na distribuição, na função de ligação ou na forma de entrada das variáveis. Como já trocamos a distribuição, sobram as outras duas.
 
 \section{Forma das covariáveis e função de ligação}
 
@@ -638,7 +609,7 @@ Para descobrir qual das duas é o problema, usamos dois gráficos de resíduos q
 \item resíduo contra os valores ajustados: se aparecer padrão, o problema provavelmente é a função de ligação.
 \end{itemize}
 
-Usamos o resíduo quantílico (na Aula 04 o Gustavo usa o componente do desvio, mas diz que qualquer outro resíduo pode ser usado). Como são 5190 pessoas, em vez de plotar todos os pontos plotamos a média do resíduo em cada valor da covariável (no último gráfico, dividimos as pessoas em 20 grupos pelo valor ajustado). Se o modelo estivesse certo, quase todos os pontos ficariam entre as linhas tracejadas.
+Usamos o resíduo quantílico (na Aula 04 o Gustavo usa o componente do desvio, mas diz que qualquer outro resíduo pode ser usado). Como são 5190 pessoas, em vez de plotar todos os pontos plotamos a média do resíduo em cada valor da covariável (no último gráfico, dividimos as pessoas em 20 grupos pelo valor ajustado). Se o modelo estivesse certo, o resíduo quantílico seria N(0,1), e a média de $n$ resíduos teria desvio-padrão $1/\sqrt{n}$; por isso as linhas tracejadas ficam em $\pm 2/\sqrt{n}$, e quase todos os pontos deveriam ficar entre elas.
 
 ```{r, echo = FALSE, fig.cap = "Média do resíduo quantílico da BN com ligação log em cada valor das covariáveis quantitativas (valores com pelo menos 10 observações) e em 20 grupos de valores ajustados (último painel).", fig.width = 8, fig.height = 5}
 par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
@@ -921,8 +892,6 @@ par(mfrow = c(1, 1))
 ```
 
 ```{r, echo = FALSE}
-X2_rl <- sum(resid(fit_rl, type = "pearson")^2)
-
 esperado_rl <- numeric(10)
 for (k in 0:9) {
   esperado_rl[k + 1] <- sum(dnbinom(k, size = fit_rl$theta, mu = mu_rl))   # soma de P(Y_i = k) no modelo corrigido
@@ -931,20 +900,19 @@ for (k in 0:9) {
 tabela_final <- data.frame(
   modelo = c("Poisson", "BN log", "BN raiz, log(1 + x)"),
   aic = round(c(AIC(fit_pois), AIC(fit_bn), AIC(fit_rl)), 1),
-  pearson = round(c(X2, X2_bn, X2_rl) / (n - p), 3),
   fora = round(100 * c(fora, fora_bn, fora_rl), 1),
   zeros = round(c(esperado_mod[1], esperado_bn[1], esperado_rl[1]), 1),
   quatro = round(c(sum(esperado_mod[5:10]), sum(esperado_bn[5:10]), sum(esperado_rl[5:10])), 1)
 )
 
-knitr::kable(tabela_final, position = "H", align = c("l", rep("c", 5)),
-             col.names = c("Modelo", "AIC", "Pearson / gl", "Fora do envelope (%)", "Zeros esperados", "4+ esperados"),
+knitr::kable(tabela_final, position = "H", align = c("l", rep("c", 4)),
+             col.names = c("Modelo", "AIC", "Fora do envelope (%)", "Zeros esperados", "4+ esperados"),
              caption = "Comparação dos três modelos. Observado: 4141 zeros e 63 pessoas com 4 ou mais consultas.") |>
   row_spec(0, bold = TRUE) |>
   kable_styling(latex_options = "scale_down")
 ```
 
-No fim, o modelo corrigido ficou com o menor AIC, Pearson/gl perto de 1 e o envelope dentro do esperado. Ele também acerta bem a quantidade de zeros (4169 previstos contra 4141 observados), então não vimos necessidade de um modelo com excesso de zeros.
+No fim, o modelo corrigido ficou com o menor AIC e com o envelope dentro do esperado. Ele também acerta bem a quantidade de zeros (4169 previstos contra 4141 observados), então não vimos necessidade de um modelo com excesso de zeros.
 
 \section{Seleção de variáveis e modelo final}
 
@@ -1130,7 +1098,7 @@ text(maiores_cook, ldi_final[maiores_cook], maiores_cook, pos = 4, cex = 0.8)
 par(mfrow = c(1, 1))
 ```
 
-A maior alavanca é `r round(max(h_final), 3)`. Pelo critério $h_{ii} > 2p/n$ do livro do Gilberto (aqui, `r round(2 * length(coef(fit_final)) / n, 4)`), `r sum(h_final > 2 * length(coef(fit_final)) / n)` pessoas passam do limite. As três maiores alavancas (observações `r paste(maiores_h, collapse = ", ")`) têm escore de saúde 11 ou 12, valor que só 43 pessoas da base têm. Mas alavanca alta não quer dizer que a pessoa muda as estimativas; isso vemos pela distância de Cook e pelo ajuste sem os pontos mais influentes, mais abaixo.
+A maior alavanca é `r round(max(h_final), 3)`. Pelo critério $h_{ii} > 2p/n$ da revisão de diagnóstico do Gustavo (aqui, `r round(2 * length(coef(fit_final)) / n, 4)`), `r sum(h_final > 2 * length(coef(fit_final)) / n)` pessoas passam do limite. As três maiores alavancas (observações `r paste(maiores_h, collapse = ", ")`) têm escore de saúde 11 ou 12, valor que só 43 pessoas da base têm. Mas alavanca alta não quer dizer que a pessoa muda as estimativas; isso vemos pela distância de Cook e pelo ajuste sem os pontos mais influentes, mais abaixo.
 
 Só `r sum(abs(tdi_final) > 3)` pessoas têm resíduo componente do desvio acima de 3 em módulo. As três maiores distâncias de Cook (observações `r paste(maiores_cook, collapse = ", ")`) são pessoas jovens (19 a 22 anos), sem dias de atividade reduzida e com no máximo uma doença, que foram ao médico de 1 a 4 vezes. O modelo prevê poucas consultas para elas, por isso o resíduo fica grande. Duas delas têm seguro gratuito por baixa renda (`freepoor`).
 
@@ -1235,7 +1203,7 @@ qqnorm(med, axes = FALSE, xlab = "", ylab = "", type = "l", ylim = faixa, lty = 
 par(pty = "m")
 ```
 
-No envelope, `r round(100 * fora_final, 1)`% dos pontos ficam fora das bandas, dentro dos cerca de 5% esperados. No envelope da binomial negativa do livro do Gilberto (Apêndice B), o $\phi$ é reestimado em cada simulação. Testamos assim também e ficaram só 2,6% dos pontos fora. Com o $\phi$ fixo as bandas ficam um pouco mais estreitas, então o nosso resultado é o mais exigente dos dois.
+No envelope, `r round(100 * fora_final, 1)`% dos pontos ficam fora das bandas, dentro dos cerca de 5% esperados. Também refizemos o envelope reestimando o $\phi$ em cada simulação, que é o jeito usual para a binomial negativa, e ficaram só 2,6% dos pontos fora. Com o $\phi$ fixo as bandas ficam um pouco mais estreitas, então o nosso resultado é o mais exigente dos dois.
 
 Para o resíduo quantílico, usamos o `gamlss`, como o Gustavo faz nos scripts. A família `NBI` com ligação raiz é o mesmo modelo do `glm.nb` (dá as mesmas estimativas e o mesmo AIC).
 
@@ -1250,7 +1218,7 @@ Contra os valores ajustados, a nuvem de pontos fica em volta do zero, e a densid
 
 No gráfico contra o índice, que é o primeiro gráfico da Aula 04 (dependência pela ordem das observações), aparecem dois blocos. Isso é só a ordem da base: primeiro vêm as 1049 pessoas que foram ao médico pelo menos uma vez e depois os 4141 zeros. Como cada linha é uma pessoa diferente, entrevistada uma vez só, isso não indica dependência.
 
-Como o resíduo quantílico é aleatorizado, o livro do Gilberto sugere olhar várias realizações dele no *worm plot*, que ele descreve como um refinamento do gráfico normal de probabilidades: se o modelo estiver certo, os pontos ficam em volta do zero. Fizemos isso para 50 realizações com o `rqres.plot`, o mesmo comando que usamos no script do grupo.
+Como o resíduo quantílico é aleatorizado, olhamos várias realizações dele no *worm plot*, que é um refinamento do gráfico normal de probabilidades: se o modelo estiver certo, os pontos ficam em volta do zero. Fizemos isso para 50 realizações com o `rqres.plot`, o mesmo comando que usamos no script do grupo.
 
 ```{r, results = "hide", fig.cap = "Worm plot de 50 realizações do resíduo quantílico do modelo final (rqres.plot). Os pontos cinza são as realizações, os pontos pretos são a mediana delas e as curvas tracejadas, as faixas de 95\\%.", fig.width = 7, fig.height = 4.5}
 set.seed(2026)
@@ -1288,3 +1256,5 @@ knitr::kable(tabela_sem, position = "H", align = c("l", rep("c", 5)), row.names 
   row_spec(0, bold = TRUE) |>
   kable_styling(latex_options = "scale_down")
 ```
+
+Em tese falta interpretação, reajustar o modelo sem cada um dos 3 pontos de maior distância de Cook separadamente (igual o Gustavo fez no exemplo da geriatra).
