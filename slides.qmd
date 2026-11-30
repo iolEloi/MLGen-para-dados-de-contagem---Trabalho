@@ -71,7 +71,7 @@ Em nosso trabalho, buscamos analisar um banco de dados provenientes da *Australi
 
 A forma da análise consistiu em partir de uma análise exploratória inicial, para suplementar a modelagem deste problema via Modelos Lineares Generalizados (MLG) e derivados, considerando a variável resposta (VR) como uma contagem, a fim de entender o comportamento da quantidade de visitas aos médicos nas últimas 2 semanas anteriores à entrevista dadas as demais covariáveis do banco de dados.
 
-# O conjunto de dados (1) {.t}
+# O conjunto de dados {.t}
 
 Nosso conjunto de dados apresenta, ao todo, 5190 observações e 12 variáveis (resposta + 11). A VR, já comentada anteriormente, será o número de consultas médicas nas duas semanas anteriores à entrevista (`visits`). A Tabela 1 apresenta as seis primeiras observações da base.
 
@@ -90,7 +90,7 @@ head(docvis) |>
   kable_styling(font_size = 9, latex_options = "scale_down")
 ```
 
-# O conjunto de dados (2) {.t}
+# O conjunto de dados  {.t}
 
 \small
 
@@ -126,11 +126,11 @@ Apresentadas as primeiras observações do nosso banco de dados, vejamos o signi
 \end{table}
 ```
 
-# Análise descritiva e exploratória (1) {.t}
+# Análise descritiva e exploratória  {.t}
 
 Para a análise descritiva, buscamos, primeiramente verificar o comportamento da variável resposta em termos de suporte e discrepância de pontos por meio do barplot; depois, ter uma visão geral do comportamento não só da variável resposta, mas também das covariáveis, por meio dos quartis, e, por fim, verificar o (suspeito) comportamento de influência das covariáveis quantitativas na variável resposta, por meio dos gráficos de dispersão.
 
-# Análise descritiva e exploratória (2) {.t}
+# Análise descritiva e exploratória {.t}
 
 :::::::: columns
 ::: {.column width="45%"}
@@ -180,7 +180,7 @@ barplot(table(docvis$visits), main = "Número de visitas")
 ::::::
 ::::::::
 
-# Análise descritiva e exploratória (3) {.t}
+# Análise descritiva e exploratória  {.t}
 
 No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**
 
@@ -199,10 +199,63 @@ for (n in nomes) {
 }
 ```
 
-# Análise descritiva e exploratória (5) {.t}
+# Análise descritiva e exploratória {.t}
 
 Percebam que as **covariáveis quantitativas acabam sendo todas discretas no conjunto de dados**, e, em sua grande maioria, **assumem poucos valores distintos**. Isso **pode trazer a necessidade de tratá-las como categóricas** no futuro. Além disso, os padrões de influência da maioria delas na variável resposta se mostra não monótono, o que não é bem captado pelo modelo, e pode ser resolvido agrupando categorias (o que também trata de possíveis desbalanceamentos entre categorias); essas questões serão verificadas e tratadas mais à frente.
 
+# Modelagens iniciais 
+
+Foram testados diversos modelos; enfatizamos a Poisson, ZIP (Poisson inflacionada de zeros) e a ZINBI (Binomial negativa inflacionada de zeros), com todos os modelos ficando mal ajustados.
+
+### Poisson
+
+Modelos Poisson, sem interação e com interação respectivamente
+
+```{r, warning=FALSE, echo=FALSE}
+mod_poi <- gamlss(visits ~ ., data = docvis, family = PO(mu.link = 'log'))
+plot(mod_poi)
+rqres.plot(mod_poi, howmany=50, plot="all")
+```
+
+```{r, warning=FALSE, echo=FALSE}
+mod_poi_int <- gamlss(visits ~ .**2, data = docvis, family = PO(mu.link = 'log'))
+plot(mod_poi_int)
+rqres.plot(mod_poi_int, howmany=50, plot="all")
+```
+
+# Modelagens iniciais 
+
+### Poisson inflacionada em zeros
+
+```{r, warning=FALSE}
+mod_zip <- gamlss(visits ~ .**2, family = ZIP(mu.link = "log", sigma.link = "logit"),
+                data = docvis)
+plot(mod_zip)
+rqres.plot(mod_zip, howmany=50, plot="all")
+```
+
 # Modelagens iniciais
+
+### Binomial negativa inflacionada em zeros
+
+```{r, warning=FALSE}
+mod_zipn <- gamlss(visits ~ .**2,
+                    family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
+                    data = docvis)
+plot(mod_zipn)
+rqres.plot(mod_zipn, howmany=50, plot="all")
+```
+
+# Modelagens iniciais
+### Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa
+
+
+
+```{r, echo = TRUE}
+mod_bnb = gamlss(visits ~.**2, family = BNB, data = docvis)
+rqres.plot(mod_bnb, howmany=50, plot="all")
+```
+
+
 
 # Modelo final
