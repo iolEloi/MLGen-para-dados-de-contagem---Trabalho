@@ -87,7 +87,7 @@ for (n in nomes) {
 
 # Análise descritiva e exploratória (5)
 
-Percebam que as covariáveis quantitativas acabam sendo todas discretas no conjunto de dados, e, em sua grande maioria, assumem poucos valores distintos. Isso pode trazer a necessidade de tratá-las como categóricas no futuro. Além disso, os padrões de influência da maioria delas na variável resposta se mostra não monótono, o que não é bem captado pelo modelo; essas questões serão verificadas e tratadas mais à frente.
+Percebam que as **covariáveis quantitativas acabam sendo todas discretas no conjunto de dados**, e, em sua grande maioria, **assumem poucos valores distintos**. Isso **pode trazer a necessidade de tratá-las como categóricas** no futuro. Além disso, os padrões de influência da maioria delas na variável resposta se mostra não monótono, o que não é bem captado pelo modelo, e pode ser resolvido agrupando categorias (o que também trata de possíveis desbalanceamentos entre categorias); essas questões serão verificadas e tratadas mais à frente.
 
 # Modelagens iniciais
 
