@@ -40,7 +40,7 @@ docvis$nchronic = as.factor(docvis$nchronic)
 docvis$lchronic = as.factor(docvis$lchronic)
 ```
 
-# Descrição do problema {.t}
+# **Descrição do problema** {.t}
 Em nosso trabalho, buscamos analisar um banco de dados provenientes da *Australian Health Survey* entre os anos de 1977 e 1978, com foco principal em estudar o comportamento da quantidade de visitas a médicos nas últimas 2 semanas anteriores à entrevista de cidadãos australianos.
 
 A forma da análise consistiu em partir de uma análise exploratória inicial, para suplementar a modelagem deste problema via Modelos Lineares Generalizados (MLG) e derivados, considerando a  variável resposta (VR) como uma contagem, a fim de entender o comportamento da quantidade de visitas aos médicos nas últimas 2 semanas anteriores à entrevista dadas as demais covariáveis do banco de dados.
