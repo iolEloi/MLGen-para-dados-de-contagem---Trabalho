@@ -90,9 +90,10 @@ head(docvis) |>
   kable_styling(font_size = 9, latex_options = "scale_down")
 ```
 
-# O conjunto de dados  {.t}
+# O conjunto de dados {.t}
 
 \small
+
 Apresentadas as primeiras observações do nosso banco de dados, vejamos o significado das variáveis presentes no mesmo.
 
 ```{=latex}
@@ -124,6 +125,20 @@ Apresentadas as primeiras observações do nosso banco de dados, vejamos o signi
 \end{tabular}}
 \end{table}
 ```
+
+# Transformação de variáveis
+
+Algumas variáveis são mutuamente exclusivas, permitindo que sejam agrupadas em variáveis categóricas:
+
+- `private`
+
+- `freepoor`
+
+- `freerepat`
+
+- `nchronic`
+
+- `lchronic`
 
 # Análise descritiva e exploratória (1) {.t}
 
@@ -230,13 +245,11 @@ Mulher & 2702 \\
 \end{center}
 ```
 
-# Análise descritiva e exploratória  {.t}
+# Análise descritiva e exploratória {.t}
 
 No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**
 
 Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freerepat* e *lchronic***.
-
-
 
 # Análise descritiva e exploratória {.t}
 
@@ -258,9 +271,11 @@ Percebam que as **covariáveis quantitativas acabam sendo todas discretas no con
 # Modelagens iniciais {.t}
 
 \small
+
 Foram testados diversos modelos; enfatizamos a Poisson, ZIP (Poisson inflacionada de zeros) e a ZINBI (Binomial negativa inflacionada de zeros), com todos os modelos ficando mal ajustados.
 
 \vspace{2pt}
+
 \textbf{Poisson (sem interação) — Resíduos}
 
 ```{r plot-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.4, out.height="55%", fig.align='center'}
@@ -270,14 +285,12 @@ mod_poi <- gamlss(visits ~ ., data = docvis,
 plot(mod_poi)
 ```
 
-
 # Poisson (sem interação) — Worm Plot {.t}
 
 ```{r rqres-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
 par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_poi, howmany = 50, plot = "all")
 ```
-
 
 # Poisson (com interação) — Resíduos {.t}
 
@@ -288,14 +301,12 @@ mod_poi_int <- gamlss(visits ~ .^2, data = docvis,
 plot(mod_poi_int)
 ```
 
-
 # Poisson (com interação) — Worm Plot {.t}
 
 ```{r rqres-poi-int, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
 par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_poi_int, howmany = 50, plot = "all")
 ```
-
 
 # Poisson Inflacionada de Zeros (ZIP) — Resíduos {.t}
 
@@ -307,14 +318,12 @@ mod_zip <- gamlss(visits ~ .^2,
 plot(mod_zip)
 ```
 
-
 # Poisson Inflacionada de Zeros (ZIP) — Worm Plot {.t}
 
 ```{r rqres-zip, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
 par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_zip, howmany = 50, plot = "all")
 ```
-
 
 # Binomial Negativa Inflacionada de Zeros (ZINBI) — Resíduos {.t}
 
@@ -326,7 +335,6 @@ mod_zipn <- gamlss(visits ~ .^2,
 plot(mod_zipn)
 ```
 
-
 # Binomial Negativa Inflacionada de Zeros (ZINBI) — Worm Plot {.t}
 
 ```{r rqres-zinbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
@@ -334,10 +342,10 @@ par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_zipn, howmany = 50, plot = "all")
 ```
 
-
 # Beta-Binomial Negativa (BNB) — Worm Plot {.t}
 
 \small
+
 Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa:
 
 \vspace{-2mm}
@@ -349,7 +357,4 @@ par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_bnb, howmany = 50, plot = "all")
 ```
 
-
 # Modelo final
-
-
