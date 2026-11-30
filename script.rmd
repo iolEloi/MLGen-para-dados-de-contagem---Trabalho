@@ -297,3 +297,38 @@ mod_pig_final = gamlss(fmodstep, family = PIG, data = docvis)
 plot(mod_pig_final)
 rqres.plot(mod_pig_final, howmany=50, plot="all")
 ```
+
+```{r}
+fit <- mod_pig_final
+
+X  <- model.matrix(fit)
+w  <- fit$mu.wt
+Xw <- sqrt(w) * X
+h  <- rowSums((Xw %*% solve(crossprod(Xw))) * Xw)
+
+mu  <- fitted(fit, "mu")
+sg  <- fitted(fit, "sigma")
+rp  <- (docvis$visits - mu) / sqrt(mu + sg * mu^3)
+rsp <- rp / sqrt(1 - h)
+D   <- (h / (1 - h)) * rsp^2 / ncol(X)
+
+par(mfrow = c(1, 2))
+plot(h, pch=20, xlab = "Índice", ylab = "Leverage")
+identify(h, n=4)
+plot(D, pch=20, xlab = "Índice", ylab = "Distância de Cook")
+identify(D, n=4)
+par(mfrow = c(1, 1))
+```
+
+
+
+
+```{r}
+pontos_atipicos = c(59, 198) 
+
+modelos_gerados = gerar_modelos_sem_obs(
+  modelo = fit, 
+  pontos = pontos_atipicos, 
+  qtd_tirar = 1:2  # Use 1 para tirar só 1 por vez, 1:2 para até pares, 1:3 para até trios
+)
+```
