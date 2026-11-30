@@ -65,7 +65,7 @@ docvis <- docvis %>%
   select(-private, -freepoor, -freerepat, -nchronic, -lchronic)
 ```
 
-# **Descrição do problema** {.t}
+# Descrição do problema {.t}
 
 Em nosso trabalho, buscamos analisar um banco de dados provenientes da *Australian Health Survey* entre os anos de 1977 e 1978, com foco principal em estudar o comportamento da quantidade de visitas a médicos nas últimas 2 semanas anteriores à entrevista de cidadãos australianos.
 
