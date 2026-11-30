@@ -2,7 +2,23 @@
 title: "Modelos Lineares Generalizados"
 subtitle: "Dados de contagem: Consultas médicas"
 author: "Eloi, Caio, Gabriel e Jonathan"
-format: beamer
+format:
+  beamer:
+    theme: default
+    include-in-header:
+      text: |
+        \usepackage{array}
+        \usepackage{booktabs}
+        \setbeamerfont{frametitle}{series=\bfseries}
+        \setbeamerfont{title}{series=\bfseries}
+        \setbeamerfont{subtitle}{series=\bfseries}
+        \setbeamerfont{author}{series=\bfseries}
+        \setbeamercolor{structure}{fg=black}
+        \setbeamercolor{frametitle}{fg=black}
+        \setbeamercolor{title}{fg=black}
+        \setbeamercolor{subtitle}{fg=black}
+        \setbeamercolor{author}{fg=black}
+        \setbeamercolor{date}{fg=black}
 editor: visual
 theme: "default"
 slide-number: true
