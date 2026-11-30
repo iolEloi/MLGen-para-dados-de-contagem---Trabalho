@@ -72,6 +72,31 @@ gerar_modelos_sem_obs <- function(modelo, pontos, qtd_tirar = 1:length(pontos), 
   
   invisible(nomes_criados)
 }
+
+fora_rqres <- function(modelo, howmany = 50, nivel = 0.95, seed = 123) {
+  set.seed(seed)
+  mat <- as.matrix(get.rqres(modelo, howmany = howmany, order = TRUE))
+  n   <- length(resid(modelo))
+  if (nrow(mat) != n) mat <- t(mat)  # garante dimensão n x howmany
+  
+  z   <- qnorm(ppoints(n))
+  p   <- pnorm(z)
+  lim <- qnorm(1 - (1 - nivel) / 2) * (1 / dnorm(z)) * sqrt(p * (1 - p) / n)
+  
+  dev_mat     <- mat - z
+  dev_mediana <- apply(dev_mat, 1, median)
+  
+  fora_pretos <- sum(abs(dev_mediana) > lim)
+  fora_cinzas <- sum(abs(dev_mat) > lim)
+  
+  data.frame(
+    fora_pretos = fora_pretos,
+    pct_pretos  = round(100 * fora_pretos / n, 2),
+    fora_cinzas = fora_cinzas,
+    pct_cinzas  = round(100 * fora_cinzas / (n * howmany), 2)
+  )
+}
+
 ```
 
 # 0. Data Load
@@ -162,21 +187,134 @@ Modelos Poisson, sem interação e com interação respectivamente
 ### Poisson inflacionada em zeros
 
 ```{r, warning=FALSE}
-#mod_zip <- gamlss(visits ~ .**2, family = ZIP(mu.link = "log", sigma.link = "logit"),
-#                data = docvis)
-#plot(mod_zip)
-#rqres.plot(mod_zip, howmany=50, plot="all")
+mod_poi <- gamlss(visits ~ ., data = docvis, family = PO(mu.link = 'log'))
+mod_zip <- gamlss(visits ~ ., family = ZIP(mu.link = "log", sigma.link = "logit"),
+                data = docvis)
+mod_zip2 <- gamlss(visits ~ ., family = ZIP2(mu.link = "log", sigma.link = "logit"),
+                data = docvis)
+plot(mod_poi)
+plot(mod_zip)
+plot(mod_zip2)
+rqres.plot(mod_poi, howmany=50, plot="all")
+rqres.plot(mod_zip, howmany=50, plot="all")
+rqres.plot(mod_zip2, howmany=50, plot="all")
 ```
 
 ### Binomial negativa inflacionada em zeros
 
-```{r, warning=FALSE}
-#mod_zipn <- gamlss(visits ~ .**2,
-#                    family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
-#                   data = docvis)
-#plot(mod_zipn)
-#rqres.plot(mod_zipn, howmany=50, plot="all")
+
+
+```{r}
+NBI <- gamlss(visits ~ . - illness - reduced + sqrt(illness) + sqrt(reduced), family = NBI(mu.link = "log", sigma.link = "log"), data = docvis)
+fora_rqres(NBI, howmany = 50)
+NBIsqrt1 <- gamlss(visits ~ . - illness - reduced + sqrt(illness) + sqrt(reduced), family = NBI(mu.link = "sqrt", sigma.link = "log"), data = docvis)
+fora_rqres(NBIsqrt1, howmany = 50)
+NBIsqrt2 <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced), family = NBI(mu.link = "sqrt", sigma.link = "log"), data = docvis)
+fora_rqres(NBIsqrt2, howmany = 50)
+
+plot(NBI)
+plot(NBIsqrt1)
+plot(NBIsqrt2)
+rqres.plot(NBI, howmany = 50, plot = "all")
+rqres.plot(NBIsqrt1, howmany = 50, plot = "all")
+rqres.plot(NBIsqrt2, howmany = 50, plot = "all")
+
+
+docvis1 <- docvis
+illnesscat = docvis1$illness
+for(i in 1:nrow(docvis)){
+  if(docvis1[i, ]$illness %in% c(4,5)){illnesscat[i] = '4 ou 5'}
+}
+docvis1$illness = illnesscat
+
+#redtime = c(0)
+#for(i in 1:nrow(docvis)){
+#  if(docvis1[i, ]$reduced == 0){redtime[i] = 'No'}
+#  else if (docvis1[i, ]$reduced %in% 1:7){redtime[i] = 'Less1week'}
+#  else {redtime[i] = 'More1week'}
+#}
+#docvis1$reduced = redtime
+
+
+docvis1$reduced <- cut(
+  docvis$reduced,
+  breaks = c(-1, 0, 2, 6, 13, 14),
+  labels = c("0", "1-2", "3-6", "7-13", "14"),
+  right  = TRUE
+)
+
+  
+NBI_cat <- gamlss(visits ~ ., family = NBI(mu.link = "log", sigma.link = "log"), data = docvis1)
+#NBIsqrt_cat <- gamlss(visits ~ ., family = NBI(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+NBIsqrt_cat_income <- gamlss(visits ~ (. - income), family = NBI(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+#LR.test(NBIsqrt_cat_income, NBIsqrt_cat)
+
+
+gender:illness  + illness:reduced + illness:health + reduced:cobertura  + income:cobertura + 
+    cobertura:cronica
+
+plot(NBI_cat)
+plot(NBIsqrt_cat)
+rqres.plot(NBI_cat, howmany = 50, plot = "all")
+rqres.plot(NBIsqrt_cat, howmany = 50, plot = "all")
+
 ```
+
+
+```{r, warning=FALSE}
+mod_zipn <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced), family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"), data = docvis)
+mod_zipn_sqrt <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced), family = ZINBI(mu.link = "sqrt", sigma.link = "log", nu.link = "logit"), data = docvis)
+plot(mod_zipn)
+plot(mod_zipn_sqrt)
+rqres.plot(mod_zipn, howmany=50, plot="all")
+rqres.plot(mod_zipn_sqrt, howmany=50, plot="all")
+```
+
+
+
+
+
+```{r}
+PIG_cat <- gamlss(visits ~ ., family = PIG(mu.link = "log", sigma.link = "log"), data = docvis1)
+PIGsqrt_cat <- gamlss(visits ~ ., family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+
+PIG_cating <- gamlss(visits ~ .**2, family = PIG(mu.link = "log", sigma.link = "log"), data = docvis1)
+PIGsqrt_cating <- gamlss(visits ~ .**2, family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+
+plot(PIG_cat)
+plot(PIGsqrt_cat)
+rqres.plot(PIG_cat, howmany = 50, plot = "all")
+rqres.plot(PIGsqrt_cat, howmany = 50, plot = "all")
+
+
+plot(PIG_cating)
+plot(PIGsqrt_cating)
+rqres.plot(PIG_cating, howmany = 50, plot = "all")
+rqres.plot(PIGsqrt_cating, howmany = 50, plot = "all")
+
+
+stepmod <- stepGAIC(PIGsqrt_cating, scope = list(lower = ~1, upper = formula(PIG_cating)),
+                  what = 'mu', direction = 'both', trace = FALSE,
+                    parallel = 'snow', ncpus = detectCores() - 1)
+plot(stepmod)
+rqres.plot(stepmod, howmany = 50, plot = "all")
+
+stepmod1 <- stepGAIC(PIGsqrt_cating, scope = list(lower = ~1, upper = formula(PIGsqrt_cating)),
+                  what = 'mu', direction = 'both', trace = FALSE,
+                    parallel = 'snow', ncpus = detectCores() - 1)
+plot(stepmod1)
+rqres.plot(stepmod1, howmany = 50, plot = "all")
+
+
+fora_rqres(PIG_cat, howmany = 50)
+
+```
+
+
+
+
+
+
 
 ### Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa
 
@@ -337,8 +475,6 @@ docvis$income = inccat
 
 aggregate(visits ~ income, data = docvis, FUN = mean)
 
-
-
 aggregate(visits ~ inccat, data = docvis, FUN = mean)
 ```
 
@@ -416,3 +552,38 @@ modelos_gerados = gerar_modelos_sem_obs(
   qtd_tirar = 1:2  # Use 1 para tirar só 1 por vez, 1:2 para até pares, 1:3 para até trios
 )
 ```
+
+
+
+
+
+
+
+```{r}
+
+PO = gamlss(visits ~.**2, family = NBI(mu.link = "log"), data = docvis)
+POsqrt = gamlss(visits ~.**2, family = NBI(mu.link = "sqrt"), data = docvis)
+BN = gamlss(visits ~.**2, family = NBI(mu.link = "log", sigma.link = "log"), data = docvis)
+BNsqrt <- gamlss(visits ~ .^2, family = NBI(mu.link = "sqrt", sigma.link = "log"), data = docvis)
+plot(PO)
+plot(POsqrt)
+plot(BN)
+plot(BNsqrt)
+rqres.plot(PO, howmany=50, plot="all")
+rqres.plot(POsqrt, howmany=50, plot="all")
+rqres.plot(BN, howmany=50, plot="all")
+rqres.plot(BNsqrt, howmany=50, plot="all")
+
+
+
+n_cores <- detectCores() - 1
+mod_step = stepAIC(BN, scope = list(lower = ~1, upper = formula(BN)),
+                  what = 'mu', direction = 'both', trace = FALSE,
+                    parallel = 'snow', ncpus = n_cores)
+plot(mod_step)
+rqres.plot(mod_step, howmany=50, plot="all")
+
+#summary(mod_step)
+
+```
+
