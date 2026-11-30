@@ -1,7 +1,7 @@
 ---
 title: "Modelos Lineares Generalizados"
 subtitle: "Dados de contagem: Consultas médicas"
-author: "Eloi, Caio, Gabriel e Jonathan"
+author: "Elói Beijamin, Caio Mendonça, Gabriel e Jonathan"
 format: beamer
 editor: visual
 theme: "default"
@@ -20,6 +20,8 @@ library(MASS)
 library(car)
 library(lmtest)
 library(dplyr)
+library(knitr)
+library(kableExtra)
 ```
 
 ```{r}
@@ -38,8 +40,147 @@ docvis$nchronic = as.factor(docvis$nchronic)
 docvis$lchronic = as.factor(docvis$lchronic)
 ```
 
-# Descrição do problema
 
-# Análise descritiva e exploratória
+# Descrição do problema {.t}
 
-# Modelo final
+No nosso trabalho iremos analisar o banco de dados provenientes da *Australian Health Survey* entre os anos de 1977 e 1978 com foco principal em analisar/estudar o comportamento da quantidade de visitas aos médicos nas últimas 2 semanas anteriores à entrevista de cidadãos australianos.
+
+Simplificadamente, iremos realizar a uma análise exploratória desses dados e uma modelagem desse problema via Modelos Lineares Generalizados (MLG) para variável resposta (VR) de contagem, afim de entender o comportamento da quantidade de visitas aos médicos nas últimas 2 semanas anteriores à entrevista dado as demais covariáveis do banco de dados.
+
+Além disso iremos explorar levemente algumas covariáveis do modelo que acabaram por apresentarem comportamentos distintos ao longo dos anos do banco de dados.
+
+# Análise descritiva e exploratória {.t}
+
+O nosso banco de dados apresenta ao todo 5190 observações e 12 variáveis (resposta + 11). Onde a VR, já comentada anteriormente, será o número de consultas médicas nas duas semanas anteriores à entrevista (`visits`). A Tabela 1 apresenta as seis primeiras observações da base.
+
+\centering Tabela 1: Primeiras seis observações da base DoctorVisits
+
+```{r}
+#| echo: false
+#| results: asis
+#| label: tabela-head
+
+cat("\\setlength{\\tabcolsep}{2pt}\n\\vspace{-2mm}\n")
+
+head(docvis) |>
+  kable(format = "latex", booktabs = TRUE, align = "c", linesep = "") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(font_size = 9, latex_options = "scale_down")
+```
+
+# Análise descritiva e exploratória {.t}
+\small
+Apresentado as primeiras observações do nosso banco de dados, nós prosseguiremos para a interpretação das variáveis presentes nesse banco de dados.
+
+```{=latex}
+\setcounter{table}{1}
+\begin{table}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\renewcommand{\tablename}{Tabela}
+\caption{Dicionário das variáveis do conjunto \texttt{DoctorVisits}.}
+\vspace{-2mm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l >{\raggedright\arraybackslash}p{8cm} l}
+\hline
+\textbf{Variável} & \textbf{Descrição} & \textbf{Tipo} \\ \hline
+\textcolor{red}{\texttt{visits} ($y$)} & \textcolor{red}{Número de consultas médicas nas últimas 2 semanas} & \textcolor{red}{Contagem} \\ \hline
+\texttt{gender}    & Sexo (\texttt{male}, \texttt{female}) & Fator \\ \hline
+\texttt{age}       & Idade em anos dividida por 100 & Numérica \\ \hline
+\texttt{income}    & Renda anual em dezenas de milhares de dólares australianos & Numérica \\ \hline
+\texttt{illness}   & Número de doenças nas últimas 2 semanas (0 a 5) & Contagem \\ \hline
+\texttt{reduced}   & Dias de atividade reduzida por doença ou lesão nas últimas 2 semanas (0 a 14) & Contagem \\ \hline
+\texttt{health}    & Escore do questionário geral de saúde de Goldberg (maior = pior saúde) & Escore \\ \hline
+\texttt{private}   & Possui seguro saúde privado & Fator \\ \hline
+\texttt{freepoor}  & Possui seguro público gratuito por baixa renda & Fator \\ \hline
+\texttt{freerepat} & Possui seguro público gratuito por idade, deficiência ou veterano & Fator \\ \hline
+\texttt{nchronic}  & Possui condição crônica que não limita a atividade & Fator \\ \hline
+\texttt{lchronic}  & Possui condição crônica que limita a atividade & Fator \\ \hline
+\end{tabular}}
+\end{table}
+```
+
+
+# Análise descritiva e exploratória {.t}
+\small
+Como queremos realizar um MLG com VR de contagem, inicialmente iremos analisar a frequência empírica da VR para verificar qual seria uma possível distribuição para o nosso modelo.
+
+Ressaltamos que essa etapa é um guia para acharmos uma distribuição que seja condizente para o modelo, sendo que a distribuicão vista nesta frequência empírica não necessáriamente representa o verdadeiro comportamento da distribuição do nosso modelo.
+
+
+\vspace{-3mm}
+
+```{r}
+#| echo: false
+#| label: barplot-visits
+#| fig-width: 5.5
+#| fig-height: 2.1
+#| out-height: "48%"
+#| fig-align: center
+
+par(mar = c(2.6, 3.8, 0.4, 0.5), xpd = NA)
+
+freq <- table(factor(docvis$visits, levels = 0:max(docvis$visits)))
+
+bp <- barplot(freq,
+              space = 0.15,
+              col = "steelblue", border = "black", lwd = 0.8,
+              ylim = c(0, max(freq) * 1.28), yaxs = "i",
+              las = 1, cex.axis = 0.85, cex.names = 0.85,
+              mgp = c(3, 0.4, 0),
+              xlab = "", ylab = "")
+
+title(xlab = "Número de consultas (visits)", line = 1.6, cex.lab = 0.85)
+title(ylab = "Frequência", line = 2.9, cex.lab = 0.85)
+
+text(bp, freq,
+     labels = paste0(freq, "\n(", round(100 * freq / sum(freq), 1), "%)"),
+     pos = 3, cex = 0.52)
+```
+
+
+# Análise descritiva e exploratória {.t}
+
+Analisando o gráfico de frequência empírica anterior, percebemos que a distribuição do número de consultas é concentrada em zero: 79,8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75% são todos iguais a zero. A cauda, porém, é longa, chegando a 9 consultas.
+
+Quando calculamos a média e a variância amostral, percebemos que a variância (0,637) é 2,11 vezes a média (0,302), sendo assim um primeiro indício de **sobredispersão**.
+
+Para comparacão iremos fazer uma tabela comparando a frequência observada dos dados com a esperada de uma Poisson com a mesma média vista.
+
+# Análise descritiva e exploratória {.t}
+
+```{r}
+#| echo: false
+#| results: asis
+#| label: tabela-poisson
+
+n <- nrow(docvis)
+lambda <- mean(docvis$visits)
+
+obs <- as.numeric(table(factor(docvis$visits, levels = 0:9)))
+esp <- n * dpois(0:9, lambda)
+
+comp <- rbind("Observado" = as.character(obs),
+              "Esperado (Poisson)" = formatC(esp, format = "f", digits = 1))
+colnames(comp) <- 0:9
+
+tabela <- comp |>
+  kable(format = "latex", booktabs = TRUE, align = "c", linesep = "") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(font_size = 8, latex_options = "scale_down")
+
+cat("\n```{=latex}\n\\begin{center}\nTabela 3: Frequências observadas e esperadas por uma Poisson de mesma média\n\\end{center}\n\\vspace{-4mm}\n```\n\n")
+cat(tabela)
+cat("\n\n")
+```
+
+Comparando com uma Poisson de mesma média, os dados têm mais zeros (4141 contra 3838 esperados), menos uns (782 contra 1158) e uma cauda mais pesada. Isso supõe que todos os indivíduos têm a mesma média. Se a média varia de pessoa para pessoa, conforme a idade, o estado de saúde e o seguro, a mistura de Poissons com médias diferentes produz mais zeros e uma cauda mais longa que uma Poisson única.
+
+
+
+
+# Modelo final {.t}
+
+
