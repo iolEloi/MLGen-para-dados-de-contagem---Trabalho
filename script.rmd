@@ -269,8 +269,8 @@ summary(mod_step)
 
 # Esse foi com a PIG, é um pouco menor.
 fmodstep = visits ~ gender + age  + income + illness + reduced + health + 
-    private + freepoor + freerepat + nchronic + gender:illness  + illness:reduced + illness:health + reduced:freerepat + income:freepoor +
-    freepoor:nchronic
+    cobertura  + cronica + gender:illness  + illness:reduced + illness:health + reduced:cobertura + income:cobertura +
+    cobertura:cronica
 
 mod_pig_final = gamlss(fmodstep, family = PIG, data = docvis)
 ```
