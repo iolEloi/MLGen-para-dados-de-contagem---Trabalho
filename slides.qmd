@@ -93,7 +93,6 @@ head(docvis) |>
 # O conjunto de dados  {.t}
 
 \small
-
 Apresentadas as primeiras observações do nosso banco de dados, vejamos o significado das variáveis presentes no mesmo.
 
 ```{=latex}
@@ -126,59 +125,110 @@ Apresentadas as primeiras observações do nosso banco de dados, vejamos o signi
 \end{table}
 ```
 
-# Análise descritiva e exploratória  {.t}
+# Análise descritiva e exploratória (1) {.t}
 
 Para a análise descritiva, buscamos, primeiramente verificar o comportamento da variável resposta em termos de suporte e discrepância de pontos por meio do barplot; depois, ter uma visão geral do comportamento não só da variável resposta, mas também das covariáveis, por meio dos quartis, e, por fim, verificar o (suspeito) comportamento de influência das covariáveis quantitativas na variável resposta, por meio dos gráficos de dispersão.
 
-# Análise descritiva e exploratória {.t}
+# Análise descritiva e exploratória (2) {.c}
 
-:::::::: columns
-::: {.column width="45%"}
 ```{r}
-#| echo: FALSE
-#| fig-width: 4
-#| fig-height: 5.2
+#| echo: false
+#| label: barplot-visits
+#| fig-width: 4.3
+#| fig-height: 3.1
+#| out-width: "100%"
+#| fig-align: center
 
-par(mar = c(4, 4, 2.5, 1))
-barplot(table(docvis$visits), main = "Número de visitas")
+par(mar = c(3.2, 4.4, 0.6, 0.5), xpd = NA)
+
+freq <- table(factor(docvis$visits, levels = 0:max(docvis$visits)))
+
+bp <- barplot(freq,
+              space = 0.15,
+              col = "steelblue", border = "black", lwd = 0.8,
+              ylim = c(0, max(freq) * 1.28), yaxs = "i",
+              las = 1, cex.axis = 0.85, cex.names = 0.85,
+              mgp = c(3, 0.4, 0),
+              xlab = "", ylab = "")
+
+title(xlab = "Número de consultas (visits)", line = 2.1, cex.lab = 0.9)
+title(ylab = "Frequência", line = 3.2, cex.lab = 0.9)
+
+text(bp, freq,
+     labels = paste0(freq, "\n(", round(100 * freq / sum(freq), 1), "%)"),
+     pos = 3, cex = 0.42)
 ```
-:::
 
-:::::: {.column width="55%"}
-\tiny
+# Análise descritiva e exploratória (3) {.t}
 
-|             | Idade | Renda | n° doenças | Saúde |
-|:-----------:|:-----:|:-----:|:----------:|:-----:|
-| **Mínimo**  |  19   |   0   |     0      |   0   |
-| **Máximo**  |  72   |  1.5  |     5      |  12   |
-|  **Média**  |  40   | 0.58  |    1.43    | 1.21  |
-| **Mediana** |  32   | 0.55  |     1      |   0   |
+```{=latex}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
 
-::::: columns
-::: {.column width="50%"}
-| Cobertura              | Observações |
-|------------------------|-------------|
-| Básica                 | 1579        |
-| Privada                | 2298        |
-| Gratuita por renda     | 222         |
-| Gratuita por benefício | 1091        |
-:::
+% --- BLOCO SUPERIOR: VARIÁVEIS QUANTITATIVAS (TRANSPOSTA) ---
+\begin{minipage}{0.94\textwidth}
+\textcolor{structure.fg}{\textbf{Variáveis quantitativas (medidas resumo)}}
+\vspace{3pt}
 
-::: {.column width="50%"}
-| Doença Crônica | Observações |
-|----------------|-------------|
-| Nenhuma        | 2493        |
-| Sem limitação  | 2092        |
-| Com limitação  | 605         |
-:::
-:::::
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc}
+\toprule
+\textbf{Variável} & \textbf{Mínimo} & \textbf{Máximo} & \textbf{Média} & \textbf{Mediana} \\
+\midrule
+\textbf{Idade}                        & 19 & 72  & 40   & 32   \\
+\textbf{Renda}                        & 0  & 1.5 & 0.58 & 0.55 \\
+\textbf{N\textsuperscript{o} doenças} & 0  & 5   & 1.43 & 1    \\
+\textbf{Saúde}                        & 0  & 12  & 1.21 & 0    \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
 
-| Gênero | Observações |
-|--------|-------------|
-| Homem  | 2488        |
-| Mulher | 2702        |
-::::::
-::::::::
+\vspace{12pt}
+
+% --- BLOCO INFERIOR: VARIÁVEIS QUALITATIVAS ---
+\begin{minipage}{0.94\textwidth}
+\textcolor{structure.fg}{\textbf{Variáveis qualitativas (frequência absoluta)}}
+\vspace{3pt}
+
+\setlength{\tabcolsep}{3.5pt}
+\begin{minipage}[t]{0.39\linewidth}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr}
+\toprule
+\textbf{Cobertura} & \textbf{Obs.} \\
+\midrule
+Básica & 1579 \\
+Privada & 2298 \\
+Gratuita (renda) & 222 \\
+Gratuita (benefício) & 1091 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.34\linewidth}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr}
+\toprule
+\textbf{Doença Crônica} & \textbf{Obs.} \\
+\midrule
+Nenhuma & 2493 \\
+Sem limitação & 2092 \\
+Com limitação & 605 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.22\linewidth}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr}
+\toprule
+\textbf{Gênero} & \textbf{Obs.} \\
+\midrule
+Homem & 2488 \\
+Mulher & 2702 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+\end{minipage}
+\end{center}
+```
 
 # Análise descritiva e exploratória  {.t}
 
@@ -186,14 +236,22 @@ No gráfico de barras, é **percebido** já inicialmente **um número astronômi
 
 Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freerepat* e *lchronic***.
 
-# Análise descritiva e exploratória (4) {.t}
+
+# Análise descritiva e exploratória {.t}
+
+No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**.
+
+Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced* ** e o **desbalanceamento em *freerepat* e *lchronic* **.
+
+
+# Análise descritiva e exploratória {.t}
 
 Agora para os gráficos de dispersão cruzando com a variável resposta:
 
-```{r, echo = FALSE, fig.align='center', fig.height = 3, fig.width=10}
+```{r, echo = FALSE, fig.align='center', fig.height = 4.3, fig.width = 10, out.width = "100%"}
 nomes <- names(docvis)[3:7]
 
-par(mfrow = c(1, length(nomes)), mar = c(4, 4, 2, 1))
+par(mfrow = c(1, length(nomes)), mar = c(4, 3.8, 1.5, 0.8))
 for (n in nomes) {
   plot(docvis[[n]], docvis$visits, xlab = n, ylab = "visits")
 }
@@ -203,59 +261,101 @@ for (n in nomes) {
 
 Percebam que as **covariáveis quantitativas acabam sendo todas discretas no conjunto de dados**, e, em sua grande maioria, **assumem poucos valores distintos**. Isso **pode trazer a necessidade de tratá-las como categóricas** no futuro. Além disso, os padrões de influência da maioria delas na variável resposta se mostra não monótono, o que não é bem captado pelo modelo, e pode ser resolvido agrupando categorias (o que também trata de possíveis desbalanceamentos entre categorias); essas questões serão verificadas e tratadas mais à frente.
 
-# Modelagens iniciais 
+# Modelagens iniciais {.t}
 
+\small
 Foram testados diversos modelos; enfatizamos a Poisson, ZIP (Poisson inflacionada de zeros) e a ZINBI (Binomial negativa inflacionada de zeros), com todos os modelos ficando mal ajustados.
 
-### Poisson
+\vspace{2pt}
+\textbf{Poisson (sem interação) — Resíduos}
 
-Modelos Poisson, sem interação e com interação respectivamente
-
-```{r, warning=FALSE, echo=FALSE}
-mod_poi <- gamlss(visits ~ ., data = docvis, family = PO(mu.link = 'log'))
+```{r plot-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.4, out.height="55%", fig.align='center'}
+mod_poi <- gamlss(visits ~ ., data = docvis,
+                  family = PO(mu.link = "log"),
+                  control = gamlss.control(trace = FALSE))
 plot(mod_poi)
-rqres.plot(mod_poi, howmany=50, plot="all")
 ```
 
-```{r, warning=FALSE, echo=FALSE}
-mod_poi_int <- gamlss(visits ~ .**2, data = docvis, family = PO(mu.link = 'log'))
+
+# Poisson (sem interação) — Worm Plot {.t}
+
+```{r rqres-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
+par(oma = c(1.2, 0, 0, 0))
+rqres.plot(mod_poi, howmany = 50, plot = "all")
+```
+
+
+# Poisson (com interação) — Resíduos {.t}
+
+```{r plot-poi-int, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
+mod_poi_int <- gamlss(visits ~ .^2, data = docvis,
+                      family = PO(mu.link = "log"),
+                      control = gamlss.control(trace = FALSE))
 plot(mod_poi_int)
-rqres.plot(mod_poi_int, howmany=50, plot="all")
 ```
 
-# Modelagens iniciais 
 
-### Poisson inflacionada em zeros
+# Poisson (com interação) — Worm Plot {.t}
 
-```{r, warning=FALSE}
-mod_zip <- gamlss(visits ~ .**2, family = ZIP(mu.link = "log", sigma.link = "logit"),
-                data = docvis)
+```{r rqres-poi-int, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
+par(oma = c(1.2, 0, 0, 0))
+rqres.plot(mod_poi_int, howmany = 50, plot = "all")
+```
+
+
+# Poisson Inflacionada de Zeros (ZIP) — Resíduos {.t}
+
+```{r plot-zip, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
+mod_zip <- gamlss(visits ~ .^2,
+                  family = ZIP(mu.link = "log", sigma.link = "logit"),
+                  data = docvis,
+                  control = gamlss.control(trace = FALSE))
 plot(mod_zip)
-rqres.plot(mod_zip, howmany=50, plot="all")
 ```
 
-# Modelagens iniciais
 
-### Binomial negativa inflacionada em zeros
+# Poisson Inflacionada de Zeros (ZIP) — Worm Plot {.t}
 
-```{r, warning=FALSE}
-mod_zipn <- gamlss(visits ~ .**2,
-                    family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
-                    data = docvis)
+```{r rqres-zip, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
+par(oma = c(1.2, 0, 0, 0))
+rqres.plot(mod_zip, howmany = 50, plot = "all")
+```
+
+
+# Binomial Negativa Inflacionada de Zeros (ZINBI) — Resíduos {.t}
+
+```{r plot-zinbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
+mod_zipn <- gamlss(visits ~ .^2,
+                   family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
+                   data = docvis,
+                   control = gamlss.control(trace = FALSE))
 plot(mod_zipn)
-rqres.plot(mod_zipn, howmany=50, plot="all")
 ```
 
-# Modelagens iniciais
-### Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa
 
+# Binomial Negativa Inflacionada de Zeros (ZINBI) — Worm Plot {.t}
 
-
-```{r, echo = TRUE}
-mod_bnb = gamlss(visits ~.**2, family = BNB, data = docvis)
-rqres.plot(mod_bnb, howmany=50, plot="all")
+```{r rqres-zinbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
+par(oma = c(1.2, 0, 0, 0))
+rqres.plot(mod_zipn, howmany = 50, plot = "all")
 ```
 
+
+# Beta-Binomial Negativa (BNB) — Worm Plot {.t}
+
+\small
+Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa:
+
+\vspace{-2mm}
+
+```{r rqres-bnb, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="68%", fig.align='center'}
+mod_bnb <- gamlss(visits ~ .^2, family = BNB, data = docvis,
+                  control = gamlss.control(n.cyc = 100, trace = FALSE))
+par(oma = c(1.2, 0, 0, 0))
+rqres.plot(mod_bnb, howmany = 50, plot = "all")
+```
 
 
 # Modelo final
+
+
