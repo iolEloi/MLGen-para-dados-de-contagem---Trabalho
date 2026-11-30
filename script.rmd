@@ -23,6 +23,55 @@ library(MASS)
 library(car)
 library(lmtest)
 library(dplyr)
+
+set.seed(412)
+
+
+gerar_modelos_sem_obs <- function(modelo, pontos, qtd_tirar = 1:length(pontos), envir = .GlobalEnv) {
+  nome_base <- deparse(substitute(modelo))
+  dados_orig <- eval(modelo$call$data, envir = envir)
+  nomes_criados <- c(nome_base)
+  coefs <- list(Original = coef(modelo))
+  
+  # ajusta o modelo sem imprimir texto, mensagens ou gráficos
+  update_silencioso <- function(...) {
+    grDevices::pdf(NULL)                    # descarta qualquer plot/trace
+    on.exit(grDevices::dev.off(), add = TRUE)
+    res <- NULL
+    utils::capture.output(                  # descarta prints (summary, progresso)
+      suppressWarnings(suppressMessages(
+        res <- update(...)
+      ))
+    )
+    res
+  }
+  
+  for (k in qtd_tirar) {
+    if (k > length(pontos)) next
+    
+    combinacoes <- if (length(pontos) == 1) matrix(pontos, nrow = 1) else combn(pontos, k)
+    
+    for (j in seq_len(ncol(combinacoes))) {
+      obs_removidas <- combinacoes[, j]
+      sufixo <- paste(obs_removidas, collapse = "_")
+      nome_novo <- paste0(nome_base, "_sem_obs_", sufixo)
+      
+      mod_atualizado <- update_silencioso(modelo, data = dados_orig[-obs_removidas, ])
+      assign(nome_novo, mod_atualizado, envir = envir)
+      nomes_criados <- c(nomes_criados, nome_novo)
+      coefs[[paste0("sem_", sufixo)]] <- coef(mod_atualizado)
+    }
+  }
+  
+  nomes_coef <- unique(unlist(lapply(coefs, names)))
+  tab <- do.call(cbind, lapply(coefs, function(x) x[nomes_coef]))
+  rownames(tab) <- nomes_coef
+  
+  cat("Coeficientes:\n")
+  print(round(tab, 4))
+  
+  invisible(nomes_criados)
+}
 ```
 
 # 0. Data Load
@@ -99,34 +148,34 @@ Agora iremos construir os modelos Poisson, ZIP (Poisson inflacionada de zeros) e
 Modelos Poisson, sem interação e com interação respectivamente
 
 ```{r, warning=FALSE, echo=FALSE}
-mod_poi <- gamlss(visits ~ ., data = docvis, family = PO(mu.link = 'log'))
-plot(mod_poi)
-rqres.plot(mod_poi, howmany=50, plot="all")
+#mod_poi <- gamlss(visits ~ ., data = docvis, family = PO(mu.link = 'log'))
+#plot(mod_poi)
+#rqres.plot(mod_poi, howmany=50, plot="all")
 ```
 
 ```{r, warning=FALSE, echo=FALSE}
-mod_poi_int <- gamlss(visits ~ .**2, data = docvis, family = PO(mu.link = 'log'))
-plot(mod_poi_int)
-rqres.plot(mod_poi_int, howmany=50, plot="all")
+#mod_poi_int <- gamlss(visits ~ .**2, data = docvis, family = PO(mu.link = 'log'))
+#plot(mod_poi_int)
+#rqres.plot(mod_poi_int, howmany=50, plot="all")
 ```
 
 ### Poisson inflacionada em zeros
 
 ```{r, warning=FALSE}
-mod_zip <- gamlss(visits ~ .**2, family = ZIP(mu.link = "log", sigma.link = "logit"),
-                data = docvis)
-plot(mod_zip)
-rqres.plot(mod_zip, howmany=50, plot="all")
+#mod_zip <- gamlss(visits ~ .**2, family = ZIP(mu.link = "log", sigma.link = "logit"),
+#                data = docvis)
+#plot(mod_zip)
+#rqres.plot(mod_zip, howmany=50, plot="all")
 ```
 
 ### Binomial negativa inflacionada em zeros
 
 ```{r, warning=FALSE}
-mod_zipn <- gamlss(visits ~ .**2,
-                    family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
-                    data = docvis)
-plot(mod_zipn)
-rqres.plot(mod_zipn, howmany=50, plot="all")
+#mod_zipn <- gamlss(visits ~ .**2,
+#                    family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
+#                   data = docvis)
+#plot(mod_zipn)
+#rqres.plot(mod_zipn, howmany=50, plot="all")
 ```
 
 ### Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa
@@ -134,29 +183,28 @@ rqres.plot(mod_zipn, howmany=50, plot="all")
 
 
 ```{r, echo = TRUE}
-mod_bnb = gamlss(visits ~.**2, family = BNB, data = docvis)
-rqres.plot(mod_bnb, howmany=50, plot="all")
+#mod_bnb = gamlss(visits ~.**2, family = BNB, data = docvis)
+#rqres.plot(mod_bnb, howmany=50, plot="all")
 ```
 
 Foi tentado o ajuste de um modelo duplo, a performance piorou.
 
 ```{r, warning=FALSE}
-duplomod <- stepGAIC(
-  mod_final,
-  what = "sigma",
-  scope = list(lower = ~ 1, upper = ~ gender + age + income + illness + reduced + health),
-  direction = "forward"
-)
+#duplomod <- stepGAIC(
+#  mod_final,
+#  what = "sigma",
+#  scope = list(lower = ~ 1, upper = ~ gender + age + income + illness + reduced + health),
+ # direction = "forward")
 ```
 
 ### Chunk para avaliação dos modelos
 
 ```{r}
-fit <- mod_bnb
+#fit <- mod_bnb
 
-plot(fit)
-rqres.plot(fit, howmany=50, plot="all")
-summary(fit)
+#plot(fit)
+#rqres.plot(fit, howmany=50, plot="all")
+#summary(fit)
 ```
 
 Note que o ajuste de tal modelo ficou ruim, pois os resíduos estão muito dispersos, além do afunilamento claro (mesmo que esse,
@@ -165,23 +213,23 @@ possivelmente, possa ser justificado pela "esparsidade" de pontos nas regiões e
 O chunk abaixo é utilizado para calcular manualmente as distâncias de Cook, precisa de revisão.
 
 ```{r, echo=TRUE, fig.align='center', fig.height = 3.5, fig.width=5, fig.cap = 'Distância de Cook por valores ajustados'}
-X = model.matrix(fit)
+#X = model.matrix(fit)
 
-w = as.vector(fit$weights)
-W = diag(w)
+#w = as.vector(fit$weights)
+#W = diag(w)
 
-auxh <- solve(t(X)%*%W%*%X) 
+#auxh <- solve(t(X)%*%W%*%X) 
 
-H <- sqrt(W)%*%X%*%auxh%*%t(X)%*%sqrt(W)
-h <- diag(H)
+#H <- sqrt(W)%*%X%*%auxh%*%t(X)%*%sqrt(W)
+#h <- diag(H)
 
-phi = 1/fit$sigma
+#phi = 1/fit$sigma
 
-pre_tsi = residuals(fit, what = 'mu', type = 'weighted')
-tsi = pre_tsi/sqrt(1-h)
+#pre_tsi = residuals(fit, what = 'mu', type = 'weighted')
+#tsi = pre_tsi/sqrt(1-h)
 
-ldi <- h*(tsi^2)/(1 - h)
-plot(fitted(fit), tsi,xlab="Índice",ylab="Distância de Cook")
+#ldi <- h*(tsi^2)/(1 - h)
+#plot(fitted(fit), tsi,xlab="Índice",ylab="Distância de Cook")
 ```
 
 # 3. Categorização e agrupamento
@@ -256,8 +304,42 @@ for(i in 1:nrow(docvis)){
 
 aggregate(visits ~ agegroup, data = docvis, FUN = mean)
 
+aggregate(visits ~ income, data = docvis, FUN = mean)
+
+table(docvis$income)
 
 docvis$age = agegroup
+```
+
+```{r}
+illnesscat = docvis$illness
+
+for(i in 1:nrow(docvis)){
+  if(docvis[i, ]$illness %in% c(4,5)){illnesscat[i] = '4 ou 5'}
+}
+
+docvis$illness = illnesscat
+
+aggregate(visits ~ income, data = docvis, FUN = mean)
+
+
+
+
+inccat = c(0)
+
+for(i in 1:nrow(docvis)){
+  if(docvis[i, ]$income >= 0 & docvis[i, ]$income <= 0.25) {inccat[i] = 'Menor_2500'}
+  else if(docvis[i, ]$income > 0.25 & docvis[i, ]$income <= 0.75){inccat[i] = 'Entre_2500_7500'}
+  else{inccat[i] = 'Maior7500'}
+}
+
+docvis$income = inccat
+
+aggregate(visits ~ income, data = docvis, FUN = mean)
+
+
+
+aggregate(visits ~ inccat, data = docvis, FUN = mean)
 ```
 
 ### Seleção de variáveis 
@@ -269,9 +351,13 @@ que mostrou melhores resultados de diagnóstico (ou seja, melhor "ajuste"). Essa
 ```{r}
 mod_base = gamlss(visits ~.**2, family = PIG, data = docvis)
 
+plot(mod_base)
+rqres.plot(mod_base, howmany=50, plot="all")
+
+
 n_cores <- detectCores() - 1
 mod_step = stepGAIC(mod_base, scope = list(lower = ~1, upper = formula(mod_base)),
-                  what = 'mu', direction = 'both', trace = FALSE, k = qchisq(0.95, 1),
+                  what = 'mu', direction = 'both', trace = FALSE,
                     parallel = 'snow', ncpus = )
 summary(mod_step)
 ```
@@ -286,17 +372,15 @@ summary(mod_step)
 #    reduced:freerepat + health:freerepat + freepoor:nchronic
 
 # Esse foi com a PIG, é um pouco menor.
-fmodstep = visits ~ gender + age  + income + illness + reduced + health + 
-    cobertura  + cronica + gender:illness  + illness:reduced + illness:health + reduced:cobertura + income:cobertura +
+fmodstep = visits ~ gender +  income + age + illness + reduced + health + 
+    cobertura  + cronica + gender:illness  + illness:reduced + illness:health + reduced:cobertura  + income:cobertura + 
     cobertura:cronica
 
 mod_pig_final = gamlss(fmodstep, family = PIG, data = docvis)
+
+plot(mod_pig_final)
 ```
 
-```{r}
-plot(mod_pig_final)
-rqres.plot(mod_pig_final, howmany=50, plot="all")
-```
 
 ```{r}
 fit <- mod_pig_final
@@ -324,7 +408,7 @@ par(mfrow = c(1, 1))
 
 
 ```{r}
-pontos_atipicos = c(59, 198) 
+pontos_atipicos = c(59, 198, 115, 204) 
 
 modelos_gerados = gerar_modelos_sem_obs(
   modelo = fit, 
