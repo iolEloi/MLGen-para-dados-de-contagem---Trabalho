@@ -40,6 +40,49 @@ docvis$lchronic = as.factor(docvis$lchronic)
 
 # Descrição do problema
 
-# Análise descritiva e exploratória
+# Análise descritiva e exploratória (1)
+
+Para a análise descritiva, buscamos, primeiramente verificar o comportamento da variável resposta em termos de suporte e discrepância de pontos por meio do barplot; depois, ter uma visão geral do comportamento não só da variável resposta, mas também das covariáveis, por meio dos quartis, e, por fim, verificar o (suspeito) comportamento de influência das covariáveis quantitativas na variável resposta, por meio dos gráficos de dispersão.
+
+# Análise descritiva e exploratória(2)
+:::: {.columns}
+
+::: {.column width="45%"}
+```{r}
+#| echo: FALSE
+#| fig-width: 4
+#| fig-height: 3.5
+barplot(table(docvis$visits), main = "Número de visitas")
+```
+:::
+
+::: {.column width="55%"}
+\tiny
+```{r}
+#| echo: FALSE
+summary(docvis[, 1:6])
+```
+\normalsize
+:::
+
+::::
+
+# Análise descritiva e exploratória (3)
+
+No histograma, é **percebido** já inicialmente **um número astronômico de zeros**, bem como **padrão que corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais. Já sobre os quartis e médias, sobre a variável resposta, fica ainda mais evidente a questão dos zeros, e, sobre as demais, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freerepat* e *lchronic***.
+
+
+# Análise descritiva e exploratória (4)
+
+Agora para os gráficos de dispersão cruzando com a variável resposta:
+
+```{r, echo = FALSE, fig.align='center', fig.height = 3, fig.width=10}
+nomes <- names(docvis)[3:7]
+
+par(mfrow = c(1, length(nomes)), mar = c(4, 4, 2, 1))
+for (n in nomes) {
+  plot(docvis[[n]], docvis$visits, xlab = n, ylab = "visits")
+}
+```
 
 # Modelo final
