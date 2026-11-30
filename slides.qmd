@@ -2,7 +2,14 @@
 title: "Modelos Lineares Generalizados"
 subtitle: "Dados de contagem: Consultas médicas"
 author: "Eloi, Caio, Gabriel e Jonathan"
-format: beamer
+format:
+  beamer:
+    include-in-header:
+      text: |
+        \setbeamercolor{title}{fg=black}
+        \setbeamerfont{title}{series=\bfseries}
+        \setbeamercolor{frametitle}{fg=black}
+        \setbeamerfont{frametitle}{series=\bfseries}
 editor: visual
 theme: "default"
 slide-number: true
@@ -30,26 +37,43 @@ library(kableExtra)
 #| label: Carregamento dos dados
 
 data("DoctorVisits", package = "AER")
-docvis <- DoctorVisits
 
-docvis$gender = as.factor(docvis$gender)
-docvis$private = as.factor(docvis$private)
-docvis$freepoor = as.factor(docvis$freepoor)
-docvis$freerepat = as.factor(docvis$freerepat)
-docvis$nchronic = as.factor(docvis$nchronic)
-docvis$lchronic = as.factor(docvis$lchronic)
+docvis <- DoctorVisits %>%
+  mutate(
+    # Tipo de cobertura de saúde (referência: básica)
+    cobertura = factor(
+      case_when(
+        private == "yes"   ~ "privada",
+        freepoor == "yes"  ~ "gratuita_renda",
+        freerepat == "yes" ~ "gratuita_repat",
+        TRUE               ~ "basica"
+      ),
+      levels = c("basica", "privada", "gratuita_renda", "gratuita_repat")
+    ),
+    # Condição crônica (referência: nenhuma)
+    cronica = factor(
+      case_when(
+        lchronic == "yes" ~ "com_limitacao",
+        nchronic == "yes" ~ "sem_limitacao",
+        TRUE              ~ "nenhuma"
+      ),
+      levels = c("nenhuma", "sem_limitacao", "com_limitacao")
+    )
+  )
+
+docvis <- docvis %>%
+  select(-private, -freepoor, -freerepat, -nchronic, -lchronic)
 ```
 
-# Descrição do problema {.t}
+# **Descrição do problema** {.t}
+
 Em nosso trabalho, buscamos analisar um banco de dados provenientes da *Australian Health Survey* entre os anos de 1977 e 1978, com foco principal em estudar o comportamento da quantidade de visitas a médicos nas últimas 2 semanas anteriores à entrevista de cidadãos australianos.
 
-A forma da análise consistiu em partir de uma análise exploratória inicial, para suplementar a modelagem deste problema via Modelos Lineares Generalizados (MLG) e derivados, considerando a  variável resposta (VR) como uma contagem, a fim de entender o comportamento da quantidade de visitas aos médicos nas últimas 2 semanas anteriores à entrevista dadas as demais covariáveis do banco de dados.
-
-
+A forma da análise consistiu em partir de uma análise exploratória inicial, para suplementar a modelagem deste problema via Modelos Lineares Generalizados (MLG) e derivados, considerando a variável resposta (VR) como uma contagem, a fim de entender o comportamento da quantidade de visitas aos médicos nas últimas 2 semanas anteriores à entrevista dadas as demais covariáveis do banco de dados.
 
 # O conjunto de dados (1) {.t}
-Nosso conjunto de dados apresenta, ao todo, 5190 observações e 12 variáveis (resposta + 11). A VR, já comentada anteriormente, será o número de consultas médicas nas duas semanas anteriores à entrevista (`visits`). A Tabela 1 apresenta as seis primeiras observações da base.
 
+Nosso conjunto de dados apresenta, ao todo, 5190 observações e 12 variáveis (resposta + 11). A VR, já comentada anteriormente, será o número de consultas médicas nas duas semanas anteriores à entrevista (`visits`). A Tabela 1 apresenta as seis primeiras observações da base.
 
 \centering Tabela 1: Primeiras seis observações da base DoctorVisits
 
@@ -69,6 +93,7 @@ head(docvis) |>
 # O conjunto de dados (2) {.t}
 
 \small
+
 Apresentadas as primeiras observações do nosso banco de dados, vejamos o significado das variáveis presentes no mesmo.
 
 ```{=latex}
@@ -106,34 +131,60 @@ Apresentadas as primeiras observações do nosso banco de dados, vejamos o signi
 Para a análise descritiva, buscamos, primeiramente verificar o comportamento da variável resposta em termos de suporte e discrepância de pontos por meio do barplot; depois, ter uma visão geral do comportamento não só da variável resposta, mas também das covariáveis, por meio dos quartis, e, por fim, verificar o (suspeito) comportamento de influência das covariáveis quantitativas na variável resposta, por meio dos gráficos de dispersão.
 
 # Análise descritiva e exploratória (2) {.t}
-:::: {.columns}
 
+:::::::: columns
 ::: {.column width="45%"}
 ```{r}
 #| echo: FALSE
 #| fig-width: 4
-#| fig-height: 3.5
+#| fig-height: 5.2
+
+par(mar = c(4, 4, 2.5, 1))
 barplot(table(docvis$visits), main = "Número de visitas")
 ```
 :::
 
-::: {.column width="55%"}
+:::::: {.column width="55%"}
 \tiny
-```{r}
-#| echo: FALSE
-summary(docvis[, 1:6])
-```
-\normalsize
+
+|             | Idade | Renda | n° doenças | Saúde |
+|:-----------:|:-----:|:-----:|:----------:|:-----:|
+| **Mínimo**  |  19   |   0   |     0      |   0   |
+| **Máximo**  |  72   |  1.5  |     5      |  12   |
+|  **Média**  |  40   | 0.58  |    1.43    | 1.21  |
+| **Mediana** |  32   | 0.55  |     1      |   0   |
+
+::::: columns
+::: {.column width="50%"}
+| Cobertura              | Observações |
+|------------------------|-------------|
+| Básica                 | 1579        |
+| Privada                | 2298        |
+| Gratuita por renda     | 222         |
+| Gratuita por benefício | 1091        |
 :::
 
-::::
+::: {.column width="50%"}
+| Doença Crônica | Observações |
+|----------------|-------------|
+| Nenhuma        | 2493        |
+| Sem limitação  | 2092        |
+| Com limitação  | 605         |
+:::
+:::::
+
+| Gênero | Observações |
+|--------|-------------|
+| Homem  | 2488        |
+| Mulher | 2702        |
+::::::
+::::::::
 
 # Análise descritiva e exploratória (3) {.t}
 
 No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**
 
 Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freerepat* e *lchronic***.
-
 
 # Análise descritiva e exploratória (4) {.t}
 
