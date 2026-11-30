@@ -237,12 +237,6 @@ No gráfico de barras, é **percebido** já inicialmente **um número astronômi
 Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freerepat* e *lchronic***.
 
 
-# Análise descritiva e exploratória {.t}
-
-No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**.
-
-Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced* ** e o **desbalanceamento em *freerepat* e *lchronic* **.
-
 
 # Análise descritiva e exploratória {.t}
 
