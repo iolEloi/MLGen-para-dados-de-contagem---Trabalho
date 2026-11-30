@@ -297,7 +297,6 @@ fmodstep = visits ~ gender + log(1 + income) + age + illness + reduced + health 
 
 mod_pig_final = gamlss(fmodstep, family = PIG, data = docvis)
 
-fitted_leverages
 ```
 
 
