@@ -271,12 +271,75 @@ rqres.plot(mod_zipn_sqrt, howmany=50, plot="all")
 ```
 
 
+```{r}
+PIG_int <- gamlss(visits ~ .**2, family = PIG(mu.link = "log", sigma.link = "log"), data = docvis1)
+PIGsqrt_int <- gamlss(visits ~ .**2, family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+
+plot(PIG_int)
+plot(PIGsqrt_int)
+rqres.plot(PIG_int, howmany = 50, plot = "all")
+rqres.plot(PIGsqrt_int, howmany = 50, plot = "all")
+fora_rqres(PIG_int, howmany = 50)
+fora_rqres(PIGsqrt_int, howmany = 50)
+
+
+
+esperanca = visits ~ gender + age + income + illness + reduced + health + 
+    cobertura + cronica + gender:age + age:income + age:reduced + 
+    age:cobertura + age:cronica + income:cobertura + reduced:health + 
+    reduced:cobertura + reduced:cronica + health:cobertura + 
+    cobertura:cronica
+#stepGAIC(PIGsqrt_int, scope = list(lower = ~1, upper = formula(PIGsqrt_int)), what = 'mu', direction = 'both', trace = FALSE, parallel = 'snow', ncpus = detectCores() - 1)
+
+plot(esperanca)
+rqres.plot(esperanca, howmany = 50, plot = "all")
+fora_rqres(esperanca, howmany = 50)
+
+PIGsqrt_int3 <- gamlss(visits ~ gender + age + income + illness + reduced + health + cobertura + cronica + reduced:health + reduced:cobertura + reduced:cronica + health:cobertura + cobertura:cronica, family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+
+
+PIG_intel <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced), family = PIG(mu.link = "log", sigma.link = "log"), data = docvis)
+PIGsqrt_intel <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced), family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis)
+
+plot(PIG_intel)
+plot(PIGsqrt_intel)
+rqres.plot(PIG_intel, howmany = 50, plot = "all")
+rqres.plot(PIGsqrt_intel, howmany = 50, plot = "all")
+fora_rqres(PIG_intel, howmany = 50)
+fora_rqres(PIGsqrt_intel, howmany = 50)
+
+
+
+fit_final_g = PIGsqrt_int3
+rs <- rqres.plot(fit_final_g, howmany = 50, plot = "all")
+n <- nrow(docvis)
+rmediana <- apply(rs, 1, median)
+x <- qqnorm(rmediana, plot = FALSE)$x
+desvio <- rmediana - x
+
+
+p <- pnorm(x)
+ep <- sqrt(p * (1 - p) / n) / dnorm(x)
+fora_wp <- abs(desvio) > qnorm(0.975) * ep
+
+fora_cada <- numeric(50)
+for (j in 1:50) {
+  fora_cada[j] <- 100 * mean(abs(rs[, j] - x) > qnorm(0.975) * ep)
+}
+
+sum(fora_wp)
+round(100 * mean(fora_wp), 1)
+sum(fora_wp & desvio > 0)
+summary(fora_cada)
+
+```
 
 
 
 ```{r}
 PIG_cat <- gamlss(visits ~ ., family = PIG(mu.link = "log", sigma.link = "log"), data = docvis1)
 PIGsqrt_cat <- gamlss(visits ~ ., family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
+fora_rqres(PIGsqrt_cat, howmany = 50)
 
 PIG_cating <- gamlss(visits ~ .**2, family = PIG(mu.link = "log", sigma.link = "log"), data = docvis1)
 PIGsqrt_cating <- gamlss(visits ~ .**2, family = PIG(mu.link = "sqrt", sigma.link = "log"), data = docvis1)
@@ -293,15 +356,21 @@ rqres.plot(PIG_cating, howmany = 50, plot = "all")
 rqres.plot(PIGsqrt_cating, howmany = 50, plot = "all")
 
 
-stepmod <- stepGAIC(PIGsqrt_cating, scope = list(lower = ~1, upper = formula(PIG_cating)),
-                  what = 'mu', direction = 'both', trace = FALSE,
-                    parallel = 'snow', ncpus = detectCores() - 1)
+stepmod <- visits ~ gender + age + income + illness + reduced + health + 
+    cobertura + cronica + gender:age + gender:health + age:income + 
+    age:illness + age:reduced + age:cobertura + age:cronica + 
+    income:cobertura + illness:health + reduced:health + reduced:cobertura + 
+    reduced:cronica + health:cobertura
+#stepGAIC(PIGsqrt_cating, scope = list(lower = ~1, upper = formula(PIG_cating)), what = 'mu', direction = 'both', trace = FALSE, parallel = 'snow', ncpus = detectCores() - 1)
 plot(stepmod)
 rqres.plot(stepmod, howmany = 50, plot = "all")
 
-stepmod1 <- stepGAIC(PIGsqrt_cating, scope = list(lower = ~1, upper = formula(PIGsqrt_cating)),
-                  what = 'mu', direction = 'both', trace = FALSE,
-                    parallel = 'snow', ncpus = detectCores() - 1)
+stepmod1 <- visits ~ gender + age + income + illness + reduced + health + 
+    cobertura + cronica + gender:age + age:income + age:reduced + 
+    age:cobertura + age:cronica + income:cobertura + reduced:health + 
+    reduced:cobertura + reduced:cronica + health:cobertura + 
+    cobertura:cronica
+#stepGAIC(PIGsqrt_cating, scope = list(lower = ~1, upper = formula(PIGsqrt_cating)), what = 'mu', direction = 'both', trace = FALSE, parallel = 'snow', ncpus = detectCores() - 1)
 plot(stepmod1)
 rqres.plot(stepmod1, howmany = 50, plot = "all")
 
