@@ -289,11 +289,11 @@ Mulher & 2702 \\
 
 No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**
 
-Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freepoor* e *lchronic***.
+Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento na cobertura**.
 
 # Análise descritiva e exploratória {.t}
 
-Agora para os gráficos de dispersão cruzando com a variável resposta:
+Os gráficos de dispersão cruzando as quantitativas com a variável resposta obtidos estão a seguir:
 
 ```{r, echo = FALSE, fig.align='center', fig.height = 4.3, fig.width = 10, out.width = "100%"}
 nomes <- names(docvis)[3:7]
@@ -310,9 +310,9 @@ Percebam que as **covariáveis quantitativas acabam sendo todas discretas no con
 
 # Modelagens iniciais {.t}
 
-Inicialmente foi testado o modelo de Poisson com função de ligação (FL) logarítmica, considerado o modelo mais simples para MLG com VR de contagem, e foi confirmado a presença ou não de sobredispersão no modelo. Após essa verificação, construimos o modelo Binomial Negativo com FL logarítmica e, ao final, comparamos a qualidade dos dois modelos.
+Inicialmente foi testado o modelo de Poisson com função de ligação (FL) logarítmica, considerado o modelo mais simples para MLG com VR de contagem, e foi percebida a presença de sobredispersão no modelo. Após essa verificação, construimos o modelo Binomial Negativo com FL logarítmica e, ao final, comparamos a qualidade dos dois modelos.
 
-Escolhemos utilizar a Fl logarítmica, pois ela nos permite interpretabilidade dos coeficientes do modelo, o que, normalmente, estamos interessados em obter.
+Escolhemos utilizar a Fl logarítmica, pois ela mantém a interpretabilidade dos coeficientes do modelo, o que, normalmente, é de nosso interesse.
 
 # Poisson (PO) — Resíduos {.t}
 \small
@@ -334,11 +334,11 @@ rqres.plot(mod_poi, howmany = 50, plot = "all")
 ```
 
 \small
-Conseguimos perceber que os resíduos desse modelo apresentam uma grande dispersão ao longo do gráfico de resíduos VS valores ajustados e uma cauda superior muito pesada no Worm plot, o que indica o caso de sobredispersão já questionado na análise descritiva.
+Conseguimos perceber que **os resíduos desse modelo apresentam uma grande dispersão ao longo do gráfico de resíduos VS valores ajustados** e uma **cauda superior que não se adequa ao Worm plot**, o que é **indício da presença de sobredispersão**, já questionada na análise descritiva.
 
 # Binomial Negativa (BN) — Resíduos {.t}
 \small
-Como visto anteriormente, o modelo Poisso aparentou ter sobredispersão. Portanto, uma solução para essa situação, é a construção do modelo Binomial Negativo que, como levantado anteriormente, usará a FL logarítmica.
+Como suspeitamos da presença de sobredispersão, tentamos a construção do modelo Binomial Negativo que, como levantado anteriormente, manterá a FL logarítmica por interpretabilidade.
 
 ```{r plot-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.3, out.height="52%", fig.align='center'}
 par(oma = c(0.6, 0.2, 0.2, 0.2))
@@ -408,13 +408,14 @@ cat("\\end{center}\n")
 
 # Abordagens alternativas {.t}
 
-Com base no que foi observado na análise descritiva e nas abordagens já vistas na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos, dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer diferentes transformações nas covariáveis dentro do preditor linear e mudar a  função de ligação** de acordo com o comportamento mostrado nos modelos e na análise exploratória; em outro, **buscamos explorar o fato de que existem poucos valores que se repetem** na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar e reagrupar as categorias** de acordo com o padrão de influência na variável resposta e o balanceamento nas categorias da nova covariável. **Ambas contribuíram para a obtenção do modelo final.**
+Com base no que foi observado na análise descritiva e nas abordagens já vistas na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos, dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer diferentes transformações nas covariáveis dentro do preditor linear e mudar a  função de ligação** de acordo com o comportamento mostrado nos modelos e na análise exploratória; em outro, **buscamos explorar o fato de que existem poucos valores que se repetem** na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar e reagrupar as categorias** dedeterminadas variáveis de
+acordo com o padrão de influência na variável resposta e o balanceamento nas categorias da nova covariável. 
 
 # Transformações e mudança da FL {.t}
 
 \small
 
-Mesmo com a BN, ainda sobraram pontos fora do worm plot. Para ver onde o modelo erra, calculamos a média dos resíduos em cada valor de `reduced` e `illness` e por grupo de valor ajustado. Se o modelo estiver bom, os pontos ficam dentro das linhas tracejadas.
+Mesmo com a BN, **ainda sobraram muitos pontos fora do worm plot** (além do gráfico de resíduos por valores ajustados mostrar padrão levemente problemático). Para ver **onde o modelo erra**, calculamos a **média dos resíduos em cada valor de `reduced` e `illness` e por grupo de valor ajustado**. Se o modelo estiver bom, os pontos ficam dentro das linhas tracejadas.
 
 ```{r residuo-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="90%", fig.align='center'}
 # gráfico da média do resíduo quantílico (usado também nos próximos slides)
@@ -447,13 +448,13 @@ grafico_residuo <- function(modelo) {
 grafico_residuo(mod_nbi)
 ```
 
-Em `reduced` o modelo erra sempre para o mesmo lado em vários valores, e nos valores ajustados também aparece um padrão. Por isso testamos duas mudanças, uma de cada vez: primeiro transformar as variáveis e depois trocar a função de ligação.
+**Em `reduced` o modelo erra sempre para o mesmo lado em vários valores**, e nos valores ajustados também aparece um padrão. Por isso testamos duas mudanças, uma de cada vez: primeiro transformar as variáveis e depois trocar a função de ligação.
 
 # Passo 1: transformar `reduced` e `illness` {.t}
 
 \small
 
-Nos dados, a média de consultas sobe rápido no começo e depois quase não muda: 0,18 com 0 dias de atividade reduzida, 1,09 com 3 dias e 1,55 com 14. Por isso usamos $\log(1+x)$ em `reduced` e `illness` (somamos 1 por causa dos zeros). Com a transformação, os pontos ficam quase em linha reta:
+Nos dados, **a média de consultas sobe rápido no começo e depois quase não muda**: 0,18 com 0 dias de atividade reduzida, 1,09 com 3 dias e 1,55 com 14. **Por isso usamos $\log(1+x)$ em `reduced` e `illness` (somamos 1 por causa dos zeros)**. Com a transformação, os pontos ficam quase em linha reta:
 
 ```{r transformacao, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="100%", fig.align='center'}
 par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
@@ -489,7 +490,7 @@ grafico_residuo(mod_nbi_tr)
 
 \small
 
-Com a FL log, os efeitos das variáveis se multiplicam, e quem tem muitas doenças e muitos dias de atividade reduzida fica com uma média alta demais. Trocamos para a FL raiz quadrada, em que a média cresce mais devagar. A FL identidade também foi testada, mas ela gera médias negativas e o ajuste não roda.
+**Com a FL log, os efeitos das variáveis se multiplicam**, e **quem tem muitas doenças e muitos dias de atividade reduzida fica com uma média alta** demais. **Trocamos para a FL raiz quadrada, em que a média cresce mais devagar**. A FL identidade também foi testada, mas ela gera médias negativas e o ajuste não roda.
 
 ```{r residuo-nbi-raiz, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="90%", fig.align='center'}
 set.seed(2026)
@@ -516,7 +517,7 @@ set.seed(123)   # mesma semente do fora_rqres: o gráfico mostra as mesmas reali
 rqres.plot(mod_nbi_raiz, howmany = 50, plot = "all")
 ```
 
-Agora, em média, 3,4% dos pontos cinza ficam fora (cerca de 175 das 5190 observações por realização). Simulando dados do próprio modelo, o esperado fica entre 1% e 5%; na BN com FL log eram 11,7%.
+Agora, **em média, 3,4% dos pontos cinza ficam fora** (cerca de 175 das 5190 observações por realização). Simulando dados do próprio modelo, o esperado fica entre 1% e 5%; na BN com FL log eram 11,7%.
 
 # Comparação das binomiais negativas {.t}
 
@@ -553,14 +554,65 @@ kable(tabela_bn, format = "latex", booktabs = TRUE, escape = FALSE,
 
 Só transformar ou só trocar a ligação não resolve: o menor AIC vem das duas mudanças juntas. O que ainda fica de fora são as pessoas com 14 dias de atividade reduzida: o modelo prevê 1,88 consultas, e o observado é 1,55. Como a FL não é mais a log, vamos testar outros modelos para variáveis respostas de contagem.
 
+
 # Modelo Poisson-Gaussiana Inversa (PIG)
 
 De todos os modelos testados, o que obtivemos melhores resultados foi o modelo Poisson-Gaussiana Inversa. Tendo esse resultado em mãos, construimos o modelo com FL logarítmica e raiz quadrática, além de realizarmos a categorização das variáveis *illness* e *reduced* e os comparamos. Por fim realizamos um `stepGAIC` para selecionar somente as covariáveis e interações que contribuiram mais no modelo.
 
+# Categorização das covariáveis
+
+Em busca de uma segunda abordagem que tornasse algo mais interpretável minimamente aceitável, exploramos a segunda abordagem mencionada, relativa à categorização de algumas das covariáveis quantitativas. Como sabemos, ***illness* e *reduced* foram as
+que mais têm influência (e problemas)**, e, **observando as médias da variável resposta para cada valor** das mesmas e o **número de indivíduos com cada um de seus valores**, temos:
+
+# Categorização das covariáveis quantitativas {.t}
+
+```{r}
+#| echo: false
+#| results: asis
+#| label: tabela-medias
+
+linhas <- function(v) {
+  t <- docvis |>
+    group_by(valor = .data[[v]]) |>
+    summarise(media = round(mean(visits), 2), n = n(), .groups = "drop")
+  list(valores = as.character(t$valor),
+       media   = format(t$media, decimal.mark = ","),
+       n       = as.character(t$n))
+}
+
+il <- linhas("illness")
+re <- linhas("reduced")
+nc <- length(re$valores)
+
+pad <- function(x) c(x, rep("", nc - length(x)))
+
+tab <- rbind(
+  pad(il$valores), pad(il$media), pad(il$n),
+  pad(re$valores), pad(re$media), pad(re$n)
+)
+tab <- cbind(c("Illness", "Média", "n", "Reduced", "Média", "n"), tab)
+colnames(tab) <- rep("", nc + 1)
+
+cat("\\setlength{\\tabcolsep}{3pt}\n\\begin{center}\n")
+
+tab |>
+  kable(format = "latex", booktabs = TRUE, align = "c",
+        linesep = "", row.names = FALSE) |>
+  row_spec(c(1, 4), bold = TRUE) |>
+  column_spec(1, bold = TRUE) |>
+  row_spec(3, extra_latex_after = "\\midrule") |>
+  kable_styling(font_size = 8, latex_options = "scale_down") |>
+  cat()
+
+cat("\n\\end{center}\n")
+```
+
+Sendo assim, decidimos tratá-las como categóricas. Além disso, para *illness*, juntamos as categorias de 4 e 5 doenças em uma só categoria, e, para *reduced*, tomamos as categorias "nenhum dia de mobilidade reduzida", "1 a 7 dias" e "mais de uma semana".
+
 # Modelo Poisson-Gaussiana Inversa (PIG) {.t}
 
 \small
-De todos os modelos testados, o que obtivemos melhores resultados foi o modelo Poisson-Gaussiana Inversa. Tendo esse resultado em mãos, construímos o modelo com FL logarítmica e raiz quadrática, além de realizarmos a categorização das variáveis *illness* e *reduced* e os comparamos. Por fim, realizamos um `stepGAIC` para selecionar somente as covariáveis e interações que contribuíram mais no modelo.
+Não chegamos a colocá-lo aqui, mas, mesmo com as transformações, **o modelo com que obtivemos melhores resultados foi o modelo com distribuição Poisson-Gaussiana Inversa para a variável resposta**. Tendo esse resultado em mãos, **construímos o modelo com FL logarítmica após realizarmos a categorização das variáveis *illness* e *reduced*** e, meramente para fins de curiosidade, comparamos com o mesmo modelo com FL raíz quadrada. Por fim, **utilizamos a função `stepGAIC()` para selecionar** somente as covariáveis e interações que contribuíram mais no modelo.
 
 \vspace{0.2cm}
 ```{r tab-pig-int, echo=FALSE, warning=FALSE, message=FALSE, results='asis'}
@@ -613,7 +665,7 @@ cat("\\end{center}\n")
 ```
 
 
-Olhando os resultados obtidos acima **ANTES** de realizarmos o `stepGAIC`, percebemos que o modelo PIG com FL logarítmica teve o melhor desempenho. Portanto, agora iremos realizar a seleção de variáveis e interações do modelo.
+Olhando os resultados obtidos acima **ANTES** de realizarmos o `stepGAIC`, percebemos que o modelo PIG com FL logarítmica teve o melhor desempenho. Portanto, agora iremos realizar a seleção de variáveis e interações nesse mesmo modelo.
 
 
 # Seleção do Modelo Final {.t}
@@ -696,7 +748,7 @@ cat("\\end{center}\n")
 \footnotesize
 Analisando a tabela, nota-se que a proporção de pontos fora do *worm plot* manteve-se praticamente inalterada e o BIC foi menor no modelo reduzido, embora a log-verossimilhança e o AIC tenham apresentado uma leve piora. Ainda assim, seguimos com o modelo reduzido para priorizar a interpretabilidade; como ele não possui mais interações com covariáveis quantitativas, verificaremos a seguir se aquelas não significativas podem ser removidas.
 
-# Retirada de Variáveis Quantitativas {.t}
+# Retirada de Income {.t}
 
 \footnotesize
 Nesta etapa, aplicamos o Teste da Razão de Verossimilhanças (TRV) para avaliar se a variável `income` pode ser removida do modelo, visto que seu coeficiente ($\hat{\beta}_{\text{income}}$) apresentou $p$-valor superior a $5\%$.
@@ -743,3 +795,154 @@ Mesmo depois de remove-la, as demais covariáveis quantitativas ainda se tornara
 
 
 # Modelo final {.t}
+
+Assim, o modelo final obtido tem variável resposta Poisson-Gaussiana Inversa, função de ligação logarítmica, e a seguinte fórmula:\\
+
+\vspace{0.15cm}
+\footnotesize
+```text
+visits ~ gender + age + illness + reduced + health + cobertura + 
+    cronica + reduced:cobertura + reduced:cronica + cobertura:cronica
+```
+
+
+# Modelo final - Diagnóstico (Gráficos de Resíduos)  {.t}
+
+Os gráficos dos resíduos do modelo estão representados a seguir:
+
+```{r plot-pig-s-inc, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.3, out.height="56%", fig.align='center'}
+plot(mod_pig_sem_inc)
+```
+
+# Modelo final - Diagnóstico (Worm Plot) {.t}
+
+*Worm plot* dos resíduos do modelo final:
+```{r rqres-pig-s-inc, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="62%", fig.align='center'}
+par(oma = c(1.2, 0, 0, 0))
+set.seed(123)   # mesma semente do fora_rqres: o gráfico mostra as mesmas realizações contadas
+rqres.plot(mod_pig_sem_inc, howmany = 50, plot = "all")
+```
+
+
+# Modelo final - Influência {.t}
+
+\small
+Na procura por pontos que alteram o ajuste do modelo, apresentamos os gráficos das alavancas e distâncias de Cook de cada ponto:
+
+```{r influencia, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=3.2, out.width="100%", fig.align='center'}
+fit <- mod_pig_sem_inc
+
+X  <- model.matrix(fit)
+w  <- fit$mu.wt
+Xw <- sqrt(w) * X
+h  <- rowSums((Xw %*% solve(crossprod(Xw))) * Xw)
+
+mu  <- fitted(fit, "mu")
+sg  <- fitted(fit, "sigma")
+rp  <- (docvis$visits - mu) / sqrt(mu + sg * mu^3)
+rsp <- rp / sqrt(1 - h)
+D   <- (h / (1 - h)) * rsp^2 / ncol(X)
+
+par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+plot(h, pch = 20, xlab = "Índice", ylab = "Leverage")
+plot(D, pch = 20, xlab = "Índice", ylab = "Distância de Cook")
+```
+
+Os pontos com alavanca notavelmente alta são o 204, o 115 e o 48, enquanto os dois com distância de Cook alta são o 204 e o 59.
+
+# Modelo final - Influência
+
+```{r}
+### Chunk pra fazer a função.
+gerar_modelos_sem_obs <- function(modelo, pontos, qtd_tirar = 1:length(pontos),
+                                  limite = 1, relativa = FALSE, imprimir = TRUE,
+                                  envir = .GlobalEnv) {
+  nome_base <- deparse(substitute(modelo))
+  dados_orig <- eval(modelo$call$data, envir = envir)
+  nomes_criados <- c(nome_base)
+  coefs <- list(Original = coef(modelo))
+  
+  # ajusta o modelo sem imprimir texto, mensagens ou gráficos
+  update_silencioso <- function(...) {
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    res <- NULL
+    utils::capture.output(
+      suppressWarnings(suppressMessages(
+        res <- update(...)
+      ))
+    )
+    res
+  }
+  
+  for (k in qtd_tirar) {
+    if (k > length(pontos)) next
+    
+    combinacoes <- if (length(pontos) == 1) matrix(pontos, nrow = 1) else combn(pontos, k)
+    
+    for (j in seq_len(ncol(combinacoes))) {
+      obs_removidas <- combinacoes[, j]
+      sufixo <- paste(obs_removidas, collapse = "_")
+      nome_novo <- paste0(nome_base, "_sem_obs_", sufixo)
+      
+      mod_atualizado <- update_silencioso(modelo, data = dados_orig[-obs_removidas, ])
+      assign(nome_novo, mod_atualizado, envir = envir)
+      nomes_criados <- c(nomes_criados, nome_novo)
+      coefs[[paste0("sem_", sufixo)]] <- coef(mod_atualizado)
+    }
+  }
+  
+  # tabela de coeficientes
+  nomes_coef <- unique(unlist(lapply(coefs, names)))
+  tab <- do.call(cbind, lapply(coefs, function(x) x[nomes_coef]))
+  rownames(tab) <- nomes_coef
+  
+  # diferença em relação ao modelo original
+  orig <- tab[, "Original"]
+  dif  <- tab[, -1, drop = FALSE] - orig
+  if (relativa) dif <- 100 * dif / abs(orig)
+  
+  # mantém só as diferenças acima do limite (em valor absoluto)
+  dif[abs(dif) <= limite] <- NA
+  dif <- dif[rowSums(!is.na(dif)) > 0, , drop = FALSE]
+  
+  if (imprimir) {
+    unidade <- if (relativa) paste0(limite, " p.p. (%)") else limite
+    if (nrow(dif) == 0) {
+      cat("Nenhuma diferença acima de", unidade, "\n")
+    } else {
+      cat("Diferenças acima de", unidade, "em relação ao original:\n")
+      print(round(dif, 4), na.print = "")
+    }
+  }
+  
+  invisible(dif)
+}
+```
+
+```{r}
+#| echo: false
+#| warning: false
+#| results: asis
+#| label: tabela-dif-coef
+
+tab_dif <- gerar_modelos_sem_obs(mod_pig_sem_inc, pontos = c(48, 59, 115, 204), imprimir = FALSE)
+
+tab_dif |>
+  round(4) |>
+  kable(format = "latex", booktabs = TRUE, align = "c", linesep = "") |>
+  row_spec(0, bold = TRUE) |>
+  kable_styling(font_size = 8, latex_options = "scale_down")
+```
+# Interpretação dos coeficientes {.t}
+
+Finalmente, podemos fazer a interpretação que tanto lutamos para preservar. Lembrando que nosso modelo final foi:
+
+\vspace{0.15cm}
+\footnotesize
+```text
+visits ~ gender + age + illness + reduced + health + cobertura + 
+    cronica + reduced:cobertura + reduced:cronica + cobertura:cronica
+```
+
+As exponenciais dos coeficientes são:
