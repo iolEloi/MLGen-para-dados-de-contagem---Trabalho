@@ -285,12 +285,6 @@ mod_poi <- gamlss(visits ~ ., data = docvis,
 plot(mod_poi)
 ```
 
-# Poisson (sem interação) — Worm Plot {.t}
-
-```{r rqres-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
-par(oma = c(1.2, 0, 0, 0))
-rqres.plot(mod_poi, howmany = 50, plot = "all")
-```
 
 # Poisson (com interação) — Resíduos {.t}
 
@@ -301,12 +295,6 @@ mod_poi_int <- gamlss(visits ~ .^2, data = docvis,
 plot(mod_poi_int)
 ```
 
-# Poisson (com interação) — Worm Plot {.t}
-
-```{r rqres-poi-int, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
-par(oma = c(1.2, 0, 0, 0))
-rqres.plot(mod_poi_int, howmany = 50, plot = "all")
-```
 
 # Poisson Inflacionada de Zeros (ZIP) — Resíduos {.t}
 
@@ -318,12 +306,6 @@ mod_zip <- gamlss(visits ~ .^2,
 plot(mod_zip)
 ```
 
-# Poisson Inflacionada de Zeros (ZIP) — Worm Plot {.t}
-
-```{r rqres-zip, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
-par(oma = c(1.2, 0, 0, 0))
-rqres.plot(mod_zip, howmany = 50, plot = "all")
-```
 
 # Binomial Negativa Inflacionada de Zeros (ZINBI) — Resíduos {.t}
 
@@ -342,7 +324,7 @@ par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_zipn, howmany = 50, plot = "all")
 ```
 
-# Beta-Binomial Negativa (BNB) — Worm Plot {.t}
+# Beta-Binomial Negativa (BNB) — Resíduos {.t}
 
 \small
 
@@ -350,11 +332,35 @@ Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa:
 
 \vspace{-2mm}
 
-```{r rqres-bnb, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="68%", fig.align='center'}
+```{r plot-bnb, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
 mod_bnb <- gamlss(visits ~ .^2, family = BNB, data = docvis,
                   control = gamlss.control(n.cyc = 100, trace = FALSE))
+plot(mod_bnb)
+```
+
+# Beta-Binomial Negativa (BNB) — Worm Plot {.t}
+```{r rqres-bnb, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="68%", fig.align='center'}
 par(oma = c(1.2, 0, 0, 0))
 rqres.plot(mod_bnb, howmany = 50, plot = "all")
 ```
 
-# Modelo final
+
+# Abordagens alternativas {.t}
+
+Com base no que foi observado na análise descritiva e nas abordagens já vistas
+na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos,
+dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer
+diferentes transformações nas covariáveis dentro do preditor linear e mudar a 
+função de ligação** de acordo com o comportamento mostrado na análise exploratória;
+em outro, **buscamos explorar o fato de que existem poucos valores que se repetem**
+na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar
+e reagrupar as categorias** de acordo com o padrão de influência na variável resposta
+e o balanceamento nas categorias da nova covariável. **Ambas contribuíram para a
+obtenção do modelo final.**
+
+
+# Transformações e mudança da FL
+
+
+
+# Modelo final {.t}
