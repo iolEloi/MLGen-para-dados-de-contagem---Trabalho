@@ -63,6 +63,46 @@ docvis <- DoctorVisits %>%
 
 docvis <- docvis %>%
   select(-private, -freepoor, -freerepat, -nchronic, -lchronic)
+
+fora_rqres <- function(modelo, howmany = 50, nivel = 0.95, seed = 123) {
+  set.seed(seed)
+  mat <- as.matrix(get.rqres(modelo, howmany = howmany, order = TRUE))
+  n   <- length(resid(modelo))
+  if (nrow(mat) != n) mat <- t(mat)  # garante dimensão n x howmany
+  
+  z   <- qnorm(ppoints(n))
+  p   <- pnorm(z)
+  lim <- qnorm(1 - (1 - nivel) / 2) * (1 / dnorm(z)) * sqrt(p * (1 - p) / n)
+  
+  dev_mat     <- mat - z
+  dev_mediana <- apply(dev_mat, 1, median)
+  
+  fora_pretos <- sum(abs(dev_mediana) > lim)
+  fora_cinzas <- sum(abs(dev_mat) > lim)
+  
+  data.frame(
+    fora_pretos = fora_pretos,
+    pct_pretos  = round(100 * fora_pretos / n, 2),
+    fora_cinzas = fora_cinzas,
+    pct_cinzas  = round(100 * fora_cinzas / (n * howmany), 2)
+  )
+}
+
+docvis1 <- docvis
+illnesscat = docvis1$illness
+for(i in 1:nrow(docvis)){
+  if(docvis1[i, ]$illness %in% c(4,5)){illnesscat[i] = '4 ou 5'}
+}
+docvis1$illness = illnesscat
+
+docvis1$reduced <- cut(
+  docvis$reduced,
+  breaks = c(-1, 0, 2, 6, 13, 14),
+  labels = c("0", "1-2", "3-6", "7-13", "14"),
+  right  = TRUE
+)
+
+
 ```
 
 # Descrição do problema {.t}
