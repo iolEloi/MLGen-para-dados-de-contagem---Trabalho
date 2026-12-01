@@ -363,4 +363,44 @@ obtenção do modelo final.**
 
 
 
+# Categorização das covariáveis quantitativas {.t}
+
+Para pensar em como fazer isso, vejamos a seguinte tabela:
+
+```{r}
+#| echo: false
+#| results: asis
+#| label: tabela-medias
+
+vars <- c("illness", "reduced", "health", "age", "income")
+
+tabs <- lapply(vars, function(v) {
+  docvis |>
+    group_by(valor = .data[[v]]) |>
+    summarise(media = round(mean(visits), 3), n = n(), .groups = "drop")
+})
+
+nmax <- max(sapply(tabs, nrow))
+
+pad <- function(t) {
+  t <- as.data.frame(lapply(t, as.character))
+  if (nrow(t) < nmax) t[(nrow(t) + 1):nmax, ] <- ""
+  t
+}
+
+wide <- do.call(cbind, lapply(tabs, pad))
+colnames(wide) <- rep(c("Valor", "Média", "n"), length(vars))
+
+cat("\\setlength{\\tabcolsep}{2pt}\n\\begin{center}\n")
+
+wide |>
+  kable(format = "latex", booktabs = TRUE, align = "c",
+        linesep = "", row.names = FALSE) |>
+  add_header_above(c("Illness" = 3, "Reduced" = 3, "Health" = 3,
+                     "Age" = 3, "Income" = 3), bold = TRUE) |>
+  kable_styling(font_size = 8, latex_options = "scale_down") |>
+  cat()
+
+cat("\n\\end{center}\n")
+```
 # Modelo final {.t}
