@@ -140,11 +140,11 @@ Algumas variáveis são mutuamente exclusivas, permitindo que sejam agrupadas em
 
 - `lchronic`
 
-# Análise descritiva e exploratória (1) {.t}
+# Análise descritiva e exploratória {.t}
 
 Para a análise descritiva, buscamos, primeiramente verificar o comportamento da variável resposta em termos de suporte e discrepância de pontos por meio do barplot; depois, ter uma visão geral do comportamento não só da variável resposta, mas também das covariáveis, por meio dos quartis, e, por fim, verificar o (suspeito) comportamento de influência das covariáveis quantitativas na variável resposta, por meio dos gráficos de dispersão.
 
-# Análise descritiva e exploratória (2) {.c}
+# Análise descritiva e exploratória {.c}
 
 ```{r}
 #| echo: false
@@ -174,7 +174,7 @@ text(bp, freq,
      pos = 3, cex = 0.42)
 ```
 
-# Análise descritiva e exploratória (3) {.t}
+# Análise descritiva e exploratória {.t}
 
 ```{=latex}
 \begin{center}
@@ -270,13 +270,13 @@ Percebam que as **covariáveis quantitativas acabam sendo todas discretas no con
 
 # Modelagens iniciais {.t}
 
+Inicialmente foi testado o modelo de Poisson com função de ligação (FL) logarítmica, considerado o modelo mais simples para MLG com VR de contagem, e foi confirmado a presença ou não de sobredispersão no modelo. Após essa verificação, construimos o modelo Binomial Negativo com FL logarítmica e, ao final, comparamos a qualidade dos dois modelos.
+
+Escolhemos utilizar a Fl logarítmica, pois ela nos permite interpretabilidade dos coeficientes do modelo, o que, normalmente, estamos interessados obter.
+
+# Poisson (PO) — Resíduos {.t}
 \small
-
-Foram testados diversos modelos; enfatizamos a Poisson, ZIP (Poisson inflacionada de zeros) e a ZINBI (Binomial negativa inflacionada de zeros), com todos os modelos ficando mal ajustados.
-
-\vspace{2pt}
-
-\textbf{Poisson (sem interação) — Resíduos}
+Como descrito anteriormente, realizamos o modelo Poisson com FL logarítmica e obtivemos os seguintes resíduos:
 
 ```{r plot-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.4, out.height="55%", fig.align='center'}
 mod_poi <- gamlss(visits ~ ., data = docvis,
@@ -285,44 +285,45 @@ mod_poi <- gamlss(visits ~ ., data = docvis,
 plot(mod_poi)
 ```
 
+# Poisson (PO) — Worm Plot {.t}
 
-# Poisson (com interação) — Resíduos {.t}
-
-```{r plot-poi-int, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
-mod_poi_int <- gamlss(visits ~ .^2, data = docvis,
-                      family = PO(mu.link = "log"),
-                      control = gamlss.control(trace = FALSE))
-plot(mod_poi_int)
+```{r rqres-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
+par(oma = c(1.2, 0, 0, 0))
+rqres.plot(mod_poi, howmany = 50, plot = "all")
 ```
 
+Conseguimos perceber que os resíduos desse modelo apresentam uma grande dispersão ao longo do gráfico de resíduos VS valores ajustados e uma cauda superior muito pesada no Worm plot, o que indica o caso de sobredispersão já questionado na análise descritiva.
 
-# Poisson Inflacionada de Zeros (ZIP) — Resíduos {.t}
+# Binomial Negativa (NBI) — Resíduos {.t}
 
-```{r plot-zip, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
-mod_zip <- gamlss(visits ~ .^2,
-                  family = ZIP(mu.link = "log", sigma.link = "logit"),
-                  data = docvis,
-                  control = gamlss.control(trace = FALSE))
-plot(mod_zip)
-```
+\small
+Como visto anteriormente, o modelo Poisso aparentou ter sobredispersão. Portanto, uma solução para essa situação, é a construção do modelo Binomial Negativo que, como levantado anteriormente, usará a FL logarítmica.
 
-
-# Binomial Negativa Inflacionada de Zeros (ZINBI) — Resíduos {.t}
-
-```{r plot-zinbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
-mod_zipn <- gamlss(visits ~ .^2,
-                   family = ZINBI(mu.link = "log", sigma.link = "log", nu.link = "logit"),
+```{r plot-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
+mod_nbi <- gamlss(visits ~ .,
+                   family = NBI(mu.link = "log", sigma.link = "log"),
                    data = docvis,
                    control = gamlss.control(trace = FALSE))
-plot(mod_zipn)
+plot(mod_nbi)
 ```
 
-# Binomial Negativa Inflacionada de Zeros (ZINBI) — Worm Plot {.t}
+# Binomial Negativa (NBI) — Worm Plot {.t}
 
-```{r rqres-zinbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
+```{r rqres-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
 par(oma = c(1.2, 0, 0, 0))
-rqres.plot(mod_zipn, howmany = 50, plot = "all")
+rqres.plot(mod_nbi, howmany = 50, plot = "all")
 ```
+
+
+# Abordagens alternativas {.t}
+
+Com base no que foi observado na análise descritiva e nas abordagens já vistas na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos, dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer diferentes transformações nas covariáveis dentro do preditor linear e mudar a  função de ligação** de acordo com o comportamento mostrado na análise exploratória; em outro, **buscamos explorar o fato de que existem poucos valores que se repetem** na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar e reagrupar as categorias** de acordo com o padrão de influência na variável resposta e o balanceamento nas categorias da nova covariável. **Ambas contribuíram para a obtenção do modelo final.**
+
+
+# Transformações e mudança da FL
+
+
+
 
 # Beta-Binomial Negativa (BNB) — Resíduos {.t}
 
@@ -345,62 +346,9 @@ rqres.plot(mod_bnb, howmany = 50, plot = "all")
 ```
 
 
-# Abordagens alternativas {.t}
-
-Com base no que foi observado na análise descritiva e nas abordagens já vistas
-na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos,
-dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer
-diferentes transformações nas covariáveis dentro do preditor linear e mudar a 
-função de ligação** de acordo com o comportamento mostrado na análise exploratória;
-em outro, **buscamos explorar o fato de que existem poucos valores que se repetem**
-na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar
-e reagrupar as categorias** de acordo com o padrão de influência na variável resposta
-e o balanceamento nas categorias da nova covariável. **Ambas contribuíram para a
-obtenção do modelo final.**
-
-
-# Transformações e mudança da FL
 
 
 
-# Categorização das covariáveis quantitativas {.t}
 
-Para pensar em como fazer isso, vejamos a seguinte tabela:
 
-```{r}
-#| echo: false
-#| results: asis
-#| label: tabela-medias
-
-vars <- c("illness", "reduced", "health", "age", "income")
-
-tabs <- lapply(vars, function(v) {
-  docvis |>
-    group_by(valor = .data[[v]]) |>
-    summarise(media = round(mean(visits), 3), n = n(), .groups = "drop")
-})
-
-nmax <- max(sapply(tabs, nrow))
-
-pad <- function(t) {
-  t <- as.data.frame(lapply(t, as.character))
-  if (nrow(t) < nmax) t[(nrow(t) + 1):nmax, ] <- ""
-  t
-}
-
-wide <- do.call(cbind, lapply(tabs, pad))
-colnames(wide) <- rep(c("Valor", "Média", "n"), length(vars))
-
-cat("\\setlength{\\tabcolsep}{2pt}\n\\begin{center}\n")
-
-wide |>
-  kable(format = "latex", booktabs = TRUE, align = "c",
-        linesep = "", row.names = FALSE) |>
-  add_header_above(c("Illness" = 3, "Reduced" = 3, "Health" = 3,
-                     "Age" = 3, "Income" = 3), bold = TRUE) |>
-  kable_styling(font_size = 8, latex_options = "scale_down") |>
-  cat()
-
-cat("\n\\end{center}\n")
-```
 # Modelo final {.t}
