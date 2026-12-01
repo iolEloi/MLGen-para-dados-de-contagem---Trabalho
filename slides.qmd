@@ -289,7 +289,7 @@ Mulher & 2702 \\
 
 No gráfico de barras, é **percebido** já inicialmente **um número astronômico de zeros** - 79.8% dos indivíduos não foram ao médico nas duas semanas anteriores à entrevista, e os quartis de 25%, 50% e 75%, todos iguais a zero, confirmam o comportamento. O **padrão corrobora com distribuições de contagem**, sendo observados **apenas valores no conjunto dos naturais**. Além disso, quando calculamos a média e a variância amostral, percebemos que a variância estimada (0,637) é 2,11 vezes a média estimada (0,302), sendo assim um primeiro indício de **sobredispersão**
 
-Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freerepat* e *lchronic***.
+Inicialmente, não parecem haver pontos com números de visitas grandes o suficiente para chamar atenção demais, mas a cauda em si é relativamente longa, com o número de visitas chegando até 9. Sobre as demais covariáveis, o que mais chama a atenção é a **quantidade de zeros em *reduced*** e o **desbalanceamento em *freepoor* e *lchronic***.
 
 # Análise descritiva e exploratória {.t}
 
@@ -312,13 +312,14 @@ Percebam que as **covariáveis quantitativas acabam sendo todas discretas no con
 
 Inicialmente foi testado o modelo de Poisson com função de ligação (FL) logarítmica, considerado o modelo mais simples para MLG com VR de contagem, e foi confirmado a presença ou não de sobredispersão no modelo. Após essa verificação, construimos o modelo Binomial Negativo com FL logarítmica e, ao final, comparamos a qualidade dos dois modelos.
 
-Escolhemos utilizar a Fl logarítmica, pois ela nos permite interpretabilidade dos coeficientes do modelo, o que, normalmente, estamos interessados obter.
+Escolhemos utilizar a Fl logarítmica, pois ela nos permite interpretabilidade dos coeficientes do modelo, o que, normalmente, estamos interessados em obter.
 
 # Poisson (PO) — Resíduos {.t}
 \small
 Como descrito anteriormente, realizamos o modelo Poisson com FL logarítmica e obtivemos os seguintes resíduos:
 
-```{r plot-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.4, out.height="55%", fig.align='center'}
+```{r plot-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.3, out.height="56%", fig.align='center'}
+par(oma = c(0.6, 0.2, 0.2, 0.2))
 mod_poi <- gamlss(visits ~ ., data = docvis,
                   family = PO(mu.link = "log"),
                   control = gamlss.control(trace = FALSE))
@@ -327,19 +328,20 @@ plot(mod_poi)
 
 # Poisson (PO) — Worm Plot {.t}
 
-```{r rqres-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
-par(oma = c(1.2, 0, 0, 0))
+```{r rqres-poi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=3.8, out.height="50%", fig.align='center'}
+par(oma = c(1.2, 0.4, 0.2, 0.2))
 rqres.plot(mod_poi, howmany = 50, plot = "all")
 ```
 
+\small
 Conseguimos perceber que os resíduos desse modelo apresentam uma grande dispersão ao longo do gráfico de resíduos VS valores ajustados e uma cauda superior muito pesada no Worm plot, o que indica o caso de sobredispersão já questionado na análise descritiva.
 
-# Binomial Negativa (NBI) — Resíduos {.t}
-
+# Binomial Negativa (BN) — Resíduos {.t}
 \small
 Como visto anteriormente, o modelo Poisso aparentou ter sobredispersão. Portanto, uma solução para essa situação, é a construção do modelo Binomial Negativo que, como levantado anteriormente, usará a FL logarítmica.
 
-```{r plot-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
+```{r plot-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.3, out.height="52%", fig.align='center'}
+par(oma = c(0.6, 0.2, 0.2, 0.2))
 mod_nbi <- gamlss(visits ~ .,
                    family = NBI(mu.link = "log", sigma.link = "log"),
                    data = docvis,
@@ -347,48 +349,397 @@ mod_nbi <- gamlss(visits ~ .,
 plot(mod_nbi)
 ```
 
-# Binomial Negativa (NBI) — Worm Plot {.t}
+# Binomial Negativa (BN) — Worm Plot {.t}
 
-```{r rqres-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="74%", fig.align='center'}
-par(oma = c(1.2, 0, 0, 0))
+\vspace{-0.25cm}
+```{r rqres-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=3.6, out.height="48%", fig.align='center'}
+par(oma = c(0.4, 0.2, 0, 0))
 rqres.plot(mod_nbi, howmany = 50, plot = "all")
 ```
 
+\vspace{-0.2cm}
+\footnotesize
+A BN resolve a sobredispersão: o AIC cai de 6735,7 para 6423,7 e os zeros previstos ficam perto dos observados (4173 contra 4141). Mas ainda sobram 9,2% dos pontos fora do worm plot.
+
+# Qualidade do Ajuste — Poisson vs. BN {.t}
+
+```{r tab-po-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='asis'}
+extrair_metricas <- function(mod, nome) {
+  ll <- logLik(mod)
+  wp <- fora_rqres(mod, howmany = 50)
+  
+  data.frame(
+    Modelo     = nome,
+    df         = as.numeric(attr(ll, "df")),
+    LogLik     = round(as.numeric(ll), 2),
+    AIC        = round(AIC(mod), 2),
+    BIC        = round(BIC(mod), 2),
+    Fora_Med   = wp$fora_pretos,
+    Pct_Cinzas = wp$pct_cinzas
+  )
+}
+
+tab_po_nbi <- rbind(
+  extrair_metricas(mod_poi, "Poisson"),
+  extrair_metricas(mod_nbi, "Binomial Negativa")
+)
+
+cat("\\begin{center}\n\\scriptsize\n\\setlength{\\tabcolsep}{4pt}\n")
+print(
+  knitr::kable(
+    tab_po_nbi,
+    format    = "latex",
+    row.names = FALSE,
+    booktabs  = TRUE,
+    align     = c("l", "r", "r", "r", "r", "r", "r"),
+    col.names = c("Modelo", "Parâm.", "Log-Verossim.", "AIC", "BIC", "Med. Fora", "Fora (%)")
+  )
+)
+cat("\\end{center}\n")
+```
+
+\vspace{0.15cm}
+\footnotesize
+**Principais conclusões:**
+
+* A inclusão do parâmetro de dispersão na NBI reduziu o **AIC em $312{,}02$** e o **BIC em $305{,}47$** pontos, confirmando a presença de sobredispersão.
+* No *Worm plot*, as medianas fora das bandas caíram de **$3625$ para $475$** ($-86{,}9\%$), reduzindo a proporção de pontos fora de **$58{,}77\%$ para $11{,}69\%$**.
+* Apesar da melhora expressiva, os **$11{,}69\%$** ainda superam o limite de $5\%$, motivando a exploração de métodos que melhoram o modelo Binomial Negativo ou a procura de novos modelos.
 
 # Abordagens alternativas {.t}
 
-Com base no que foi observado na análise descritiva e nas abordagens já vistas na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos, dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer diferentes transformações nas covariáveis dentro do preditor linear e mudar a  função de ligação** de acordo com o comportamento mostrado na análise exploratória; em outro, **buscamos explorar o fato de que existem poucos valores que se repetem** na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar e reagrupar as categorias** de acordo com o padrão de influência na variável resposta e o balanceamento nas categorias da nova covariável. **Ambas contribuíram para a obtenção do modelo final.**
+Com base no que foi observado na análise descritiva e nas abordagens já vistas na disciplina, **tentamos encontrar modelos melhores por dois caminhos** (pelo menos, dois que são factíveis de mostrar, devido ao tempo): em um deles, **buscamos fazer diferentes transformações nas covariáveis dentro do preditor linear e mudar a  função de ligação** de acordo com o comportamento mostrado nos modelos e na análise exploratória; em outro, **buscamos explorar o fato de que existem poucos valores que se repetem** na grande **maioria das variáveis quantitativas**, e, portanto, poderíamos **categorizar e reagrupar as categorias** de acordo com o padrão de influência na variável resposta e o balanceamento nas categorias da nova covariável. **Ambas contribuíram para a obtenção do modelo final.**
 
-
-# Transformações e mudança da FL
-
-
-
-
-# Beta-Binomial Negativa (BNB) — Resíduos {.t}
+# Transformações e mudança da FL {.t}
 
 \small
 
-Após várias distribuições, a mais adequada foi a Beta-Binomial Negativa:
+Mesmo com a BN, ainda sobraram pontos fora do worm plot. Para ver onde o modelo erra, calculamos a média dos resíduos em cada valor de `reduced` e `illness` e por grupo de valor ajustado. Se o modelo estiver bom, os pontos ficam dentro das linhas tracejadas.
 
-\vspace{-2mm}
+```{r residuo-nbi, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="90%", fig.align='center'}
+# gráfico da média do resíduo quantílico (usado também nos próximos slides)
+grafico_residuo <- function(modelo) {
+  r  <- resid(modelo)              # resíduo quantílico do gamlss
+  mu <- fitted(modelo, "mu")
+  par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+  for (v in c("reduced", "illness")) {
+    freq <- table(docvis[[v]])
+    manter <- freq >= 10                                 # só valores com pelo menos 10 pessoas
+    valores <- sort(unique(docvis[[v]]))[manter]
+    media_res <- tapply(r, docvis[[v]], mean)[manter]    # média do resíduo em cada valor
+    limite <- 2 / sqrt(as.numeric(freq[manter]))         # faixa esperada se o modelo estiver certo
+    plot(valores, media_res, pch = 16, ylim = c(-0.8, 0.8), main = v,
+         xlab = v, ylab = "Média do resíduo")
+    abline(h = 0)
+    lines(valores, limite, lty = 2)
+    lines(valores, -limite, lty = 2)
+  }
+  grupos <- cut(mu, quantile(mu, seq(0, 1, 0.05)), include.lowest = TRUE)   # 20 grupos de valor ajustado
+  media_res <- tapply(r, grupos, mean)
+  limite <- 2 / sqrt(as.numeric(table(grupos)))
+  plot(1:20, media_res, pch = 16, ylim = c(-0.4, 0.4), main = "valores ajustados",
+       xlab = "Grupo de valor ajustado", ylab = "Média do resíduo")
+  abline(h = 0)
+  lines(1:20, limite, lty = 2)
+  lines(1:20, -limite, lty = 2)
+}
 
-```{r plot-bnb, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
-mod_bnb <- gamlss(visits ~ .^2, family = BNB, data = docvis,
-                  control = gamlss.control(n.cyc = 100, trace = FALSE))
-plot(mod_bnb)
+grafico_residuo(mod_nbi)
 ```
 
-# Beta-Binomial Negativa (BNB) — Worm Plot {.t}
-```{r rqres-bnb, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="68%", fig.align='center'}
+Em `reduced` o modelo erra sempre para o mesmo lado em vários valores, e nos valores ajustados também aparece um padrão. Por isso testamos duas mudanças, uma de cada vez: primeiro transformar as variáveis e depois trocar a função de ligação.
+
+# Passo 1: transformar `reduced` e `illness` {.t}
+
+\small
+
+Nos dados, a média de consultas sobe rápido no começo e depois quase não muda: 0,18 com 0 dias de atividade reduzida, 1,09 com 3 dias e 1,55 com 14. Por isso usamos $\log(1+x)$ em `reduced` e `illness` (somamos 1 por causa dos zeros). Com a transformação, os pontos ficam quase em linha reta:
+
+```{r transformacao, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="100%", fig.align='center'}
+par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
+for (v in c("reduced", "illness")) {
+  freq <- table(docvis[[v]])
+  manter <- freq >= 10                                       # só valores com pelo menos 10 pessoas
+  valores <- sort(unique(docvis[[v]]))[manter]
+  medias <- tapply(docvis$visits, docvis[[v]], mean)[manter]  # média de consultas em cada valor
+  plot(valores, log(medias), pch = 16, main = v, xlab = v, ylab = "log(média)")
+  plot(log1p(valores), log(medias), pch = 16, main = paste0("log(1 + ", v, ")"),
+       xlab = paste0("log(1 + ", v, ")"), ylab = "log(média)")
+}
+```
+
+# Passo 1: resultado {.t}
+
+\small
+
+BN com FL log e $\log(1+x)$ em `reduced` e `illness`:
+
+```{r residuo-nbi-tr, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="90%", fig.align='center'}
+set.seed(2026)   # o resíduo quantílico do gamlss é sorteado no ajuste
+mod_nbi_tr <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced),
+                     family = NBI(mu.link = "log", sigma.link = "log"),
+                     data = docvis,
+                     control = gamlss.control(trace = FALSE))
+grafico_residuo(mod_nbi_tr)
+```
+
+`reduced` e `illness` melhoraram, mas o padrão nos valores ajustados continuou. Ou seja, o problema que sobrou está na função de ligação. O AIC caiu de 6423,7 para 6288,0.
+
+# Passo 2: trocar a função de ligação {.t}
+
+\small
+
+Com a FL log, os efeitos das variáveis se multiplicam, e quem tem muitas doenças e muitos dias de atividade reduzida fica com uma média alta demais. Trocamos para a FL raiz quadrada, em que a média cresce mais devagar. A FL identidade também foi testada, mas ela gera médias negativas e o ajuste não roda.
+
+```{r residuo-nbi-raiz, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=9, fig.height=2.9, out.width="90%", fig.align='center'}
+set.seed(2026)
+mod_nbi_raiz <- gamlss(visits ~ . - illness - reduced + log1p(illness) + log1p(reduced),
+                       family = NBI(mu.link = "sqrt", sigma.link = "log"),
+                       data = docvis,
+                       control = gamlss.control(trace = FALSE))
+grafico_residuo(mod_nbi_raiz)
+```
+
+Agora quase todos os pontos ficam dentro das linhas; só o último grupo, onde estão quase todas as pessoas com 14 dias de atividade reduzida, ainda fica abaixo. O AIC caiu de 6288,0 para 6199,1.
+
+# BN com FL raiz e $\log(1+x)$ — Resíduos {.t}
+
+```{r plot-nbi-raiz, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=4.5, out.height="75%", fig.align='center'}
+plot(mod_nbi_raiz)
+```
+
+# BN com FL raiz e $\log(1+x)$ — Worm Plot {.t}
+
+```{r rqres-nbi-raiz, echo=FALSE, warning=FALSE, message=FALSE, results='hide', fig.width=7.5, fig.height=5.0, out.height="62%", fig.align='center'}
 par(oma = c(1.2, 0, 0, 0))
-rqres.plot(mod_bnb, howmany = 50, plot = "all")
+set.seed(123)   # mesma semente do fora_rqres: o gráfico mostra as mesmas realizações contadas
+rqres.plot(mod_nbi_raiz, howmany = 50, plot = "all")
+```
+
+Agora, em média, 3,4% dos pontos cinza ficam fora (cerca de 175 das 5190 observações por realização). Simulando dados do próprio modelo, o esperado fica entre 1% e 5%; na BN com FL log eram 11,7%.
+
+# Comparação das binomiais negativas {.t}
+
+\small
+
+```{r tabela-bn, echo=FALSE, warning=FALSE, message=FALSE, results='asis'}
+# só a FL raiz, sem transformar as variáveis (para mostrar que as duas mudanças são necessárias)
+mod_nbi_raiz_x <- gamlss(visits ~ .,
+                         family = NBI(mu.link = "sqrt", sigma.link = "log"),
+                         data = docvis,
+                         control = gamlss.control(trace = FALSE))
+
+tabela_bn <- data.frame(
+  modelo = c("Log, sem transformar", "Log, com log(1 + x)", "Raiz, sem transformar", "Raiz, com log(1 + x)"),
+  aic = c(AIC(mod_nbi), AIC(mod_nbi_tr), AIC(mod_nbi_raiz_x), AIC(mod_nbi_raiz)),
+  bic = c(mod_nbi$sbc, mod_nbi_tr$sbc, mod_nbi_raiz_x$sbc, mod_nbi_raiz$sbc),
+  fora = c(fora_rqres(mod_nbi)$pct_cinzas, fora_rqres(mod_nbi_tr)$pct_cinzas,
+           fora_rqres(mod_nbi_raiz_x)$pct_cinzas, fora_rqres(mod_nbi_raiz)$pct_cinzas),
+  red14 = c(mean(fitted(mod_nbi, "mu")[docvis$reduced == 14]),
+            mean(fitted(mod_nbi_tr, "mu")[docvis$reduced == 14]),
+            mean(fitted(mod_nbi_raiz_x, "mu")[docvis$reduced == 14]),
+            mean(fitted(mod_nbi_raiz, "mu")[docvis$reduced == 14]))
+)
+
+kable(tabela_bn, format = "latex", booktabs = TRUE, escape = FALSE,
+      align = c("l", "c", "c", "c", "c"), digits = c(0, 1, 1, 2, 2),
+      format.args = list(decimal.mark = ","),
+      col.names = c("FL e variáveis", "AIC", "BIC", "Pontos cinza fora (\\%)",
+                    "Média prevista (14 dias)")) |>
+  row_spec(0, bold = TRUE) |>
+  row_spec(4, bold = TRUE) |>
+  kable_styling(font_size = 9, latex_options = "scale_down")
+```
+
+Só transformar ou só trocar a ligação não resolve: o menor AIC vem das duas mudanças juntas. O que ainda fica de fora são as pessoas com 14 dias de atividade reduzida: o modelo prevê 1,88 consultas, e o observado é 1,55. Como a FL não é mais a log, vamos testar outros modelos para variáveis respostas de contagem.
+
+# Modelo Poisson-Gaussiana Inversa (PIG)
+
+De todos os modelos testados, o que obtivemos melhores resultados foi o modelo Poisson-Gaussiana Inversa. Tendo esse resultado em mãos, construimos o modelo com FL logarítmica e raiz quadrática, além de realizarmos a categorização das variáveis *illness* e *reduced* e os comparamos. Por fim realizamos um `stepGAIC` para selecionar somente as covariáveis e interações que contribuiram mais no modelo.
+
+# Modelo Poisson-Gaussiana Inversa (PIG) {.t}
+
+\small
+De todos os modelos testados, o que obtivemos melhores resultados foi o modelo Poisson-Gaussiana Inversa. Tendo esse resultado em mãos, construímos o modelo com FL logarítmica e raiz quadrática, além de realizarmos a categorização das variáveis *illness* e *reduced* e os comparamos. Por fim, realizamos um `stepGAIC` para selecionar somente as covariáveis e interações que contribuíram mais no modelo.
+
+\vspace{0.2cm}
+```{r tab-pig-int, echo=FALSE, warning=FALSE, message=FALSE, results='asis'}
+PIG_int <- gamlss(
+  visits ~ .**2,
+  family  = PIG(mu.link = "log", sigma.link = "log"),
+  data    = docvis1,
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
+)
+
+PIGsqrt_int <- gamlss(
+  visits ~ .**2,
+  family  = PIG(mu.link = "sqrt", sigma.link = "log"),
+  data    = docvis1,
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
+)
+
+extrair_metricas <- function(mod, nome) {
+  ll <- logLik(mod)
+  wp <- fora_rqres(mod, howmany = 50)
+  
+  data.frame(
+    Modelo     = nome,
+    df         = as.numeric(attr(ll, "df")),
+    LogLik     = round(as.numeric(ll), 2),
+    AIC        = round(AIC(mod), 2),
+    BIC        = round(BIC(mod), 2),
+    Fora_Med   = wp$fora_pretos,
+    Pct_Cinzas = wp$pct_cinzas
+  )
+}
+
+tab_pig_int <- rbind(
+  extrair_metricas(PIG_int,     "PIG (Log)"),
+  extrair_metricas(PIGsqrt_int, "PIG (Raiz)")
+)
+
+cat("\\begin{center}\n\\scriptsize\n\\setlength{\\tabcolsep}{3pt}\n")
+print(
+  knitr::kable(
+    tab_pig_int,
+    format    = "latex",
+    row.names = FALSE,
+    booktabs  = TRUE,
+    align     = c("l", "r", "r", "r", "r", "r", "r"),
+    col.names = c("Modelo", "Parâm.", "Log-Verossim.", "AIC", "BIC", "Med. Fora", "Fora (%)")
+  )
+)
+cat("\\end{center}\n")
 ```
 
 
+Olhando os resultados obtidos acima **ANTES** de realizarmos o `stepGAIC`, percebemos que o modelo PIG com FL logarítmica teve o melhor desempenho. Portanto, agora iremos realizar a seleção de variáveis e interações do modelo.
 
 
+# Seleção do Modelo Final {.t}
 
+\small
+Aplicando o procedimento `stepGAIC`, obtivemos o seguinte modelo:
+
+\vspace{0.15cm}
+\footnotesize
+```text
+visits ~ gender + age + income + illness + reduced + health +
+  cobertura + cronica + gender:age + age:income + age:reduced +
+  age:cobertura + age:cronica + income:cobertura + reduced:health +
+  reduced:cobertura + reduced:cronica + health:cobertura +
+  cobertura:cronica
+```
+
+\vspace{0.15cm}
+\small
+Como o modelo apresenta interações envolvendo variáveis quantitativas, optamos por removê-las a fim de preservar a interpretação direta de todos os coeficientes. Antes da exclusão definitiva, avaliamos o impacto dessa simplificação na qualidade do ajuste.
+
+# Impacto das Interações com Variáveis Quantitativas {.t}
+
+```{r tab-pig-comp, echo=FALSE, warning=FALSE, message=FALSE, results='asis'}
+mod_pig_step <- gamlss(
+  visits ~ gender + age + income + illness + reduced + health +
+    cobertura + cronica + gender:age + age:income + age:reduced +
+    age:cobertura + age:cronica + income:cobertura + reduced:health +
+    reduced:cobertura + reduced:cronica + health:cobertura +
+    cobertura:cronica,
+  family  = PIG(mu.link = "log", sigma.link = "log"),
+  data    = docvis1,
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
+)
+
+mod_pig_step_cat <- gamlss(
+  visits ~ gender + age + income + illness + reduced + health +
+    cobertura + cronica + reduced:cobertura + reduced:cronica +
+    cobertura:cronica,
+  family  = PIG(mu.link = "log", sigma.link = "log"),
+  data    = docvis1,
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
+)
+
+extrair_metricas <- function(mod, nome) {
+  ll <- logLik(mod)
+  wp <- fora_rqres(mod, howmany = 50)
+  
+  data.frame(
+    Modelo     = nome,
+    df         = as.numeric(attr(ll, "df")),
+    LogLik     = round(as.numeric(ll), 2),
+    AIC        = round(AIC(mod), 2),
+    BIC        = round(BIC(mod), 2),
+    Fora_Med   = wp$fora_pretos,
+    Pct_Cinzas = wp$pct_cinzas
+  )
+}
+
+tab_pig_comp <- rbind(
+  extrair_metricas(mod_pig_step,     "PIG (Stepwise completo)"),
+  extrair_metricas(mod_pig_step_cat, "PIG (Sem inter. quant.)")
+)
+
+cat("\\begin{center}\n\\scriptsize\n\\setlength{\\tabcolsep}{3pt}\n")
+print(
+  knitr::kable(
+    tab_pig_comp,
+    format    = "latex",
+    row.names = FALSE,
+    booktabs  = TRUE,
+    align     = c("l", "r", "r", "r", "r", "r", "r"),
+    col.names = c("Modelo", "Parâm.", "Log-Verossim.", "AIC", "BIC", "Med. Fora", "Fora (%)")
+  )
+)
+cat("\\end{center}\n")
+```
+
+\vspace{0.2cm}
+\footnotesize
+Analisando a tabela, nota-se que a proporção de pontos fora do *worm plot* manteve-se praticamente inalterada e o BIC foi menor no modelo reduzido, embora a log-verossimilhança e o AIC tenham apresentado uma leve piora. Ainda assim, seguimos com o modelo reduzido para priorizar a interpretabilidade; como ele não possui mais interações com covariáveis quantitativas, verificaremos a seguir se aquelas não significativas podem ser removidas.
+
+# Retirada de Variáveis Quantitativas {.t}
+
+\footnotesize
+Nesta etapa, aplicamos o Teste da Razão de Verossimilhanças (TRV) para avaliar se a variável `income` pode ser removida do modelo, visto que seu coeficiente ($\hat{\beta}_{\text{income}}$) apresentou $p$-valor superior a $5\%$.
+
+```{r trv-income, echo=FALSE, warning=FALSE, message=FALSE, results='asis'}
+mod_pig_sem_inc <- gamlss(
+  visits ~ gender + age + illness + reduced + health +
+    cobertura + cronica + reduced:cobertura + reduced:cronica +
+    cobertura:cronica,
+  family  = PIG(mu.link = "log", sigma.link = "log"),
+  data    = docvis1,
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
+)
+
+trv_inc <- LR.test(mod_pig_sem_inc, mod_pig_step_cat, print = FALSE)
+
+tab_pig_inc <- rbind(
+  extrair_metricas(mod_pig_step_cat, "PIG (Com income)"),
+  extrair_metricas(mod_pig_sem_inc,  "PIG (Sem income)")
+)
+
+cat("\\begin{center}\n\\scriptsize\n\\setlength{\\tabcolsep}{3pt}\n")
+print(
+  knitr::kable(
+    tab_pig_inc,
+    format    = "latex",
+    row.names = FALSE,
+    booktabs  = TRUE,
+    align     = c("l", "r", "r", "r", "r", "r", "r"),
+    col.names = c("Modelo", "Parâm.", "Log-Verossim.", "AIC", "BIC", "Med. Fora", "Fora (%)")
+  )
+)
+cat("\\end{center}\n")
+```
+
+\vspace{0.15cm}
+\footnotesize
+**Resultado do TRV** ($H_0: \beta_{\text{income}} = 0$):
+
+* Estatística do teste: $\Lambda = `r round(trv_inc$chi, 3)`$, com $`r round(trv_inc$df, 0)`$ grau de liberdade e $p\text{-valor} = `r format.pval(trv_inc$p.val, digits = 4, eps = 0.0001)`$.
+* Como $p\text{-valor} `r ifelse(trv_inc$p.val > 0.05, "> 0{,}05$", "\\le 0{,}05$")`, `r ifelse(trv_inc$p.val > 0.05, "não rejeitamos $H_0$ e removemos a variável \\texttt{income} do modelo final por parcimônia.", "rejeitamos $H_0$ e mantemos a variável \\texttt{income} no modelo.")`
+
+Mesmo depois de remove-la, as demais covariáveis quantitativas ainda se tornaram significantes e, como não atrapalham a interpretabilidade do modelo, iremos prosseguir para a análise do modelo final.
 
 
 # Modelo final {.t}
